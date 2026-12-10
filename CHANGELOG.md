@@ -48,6 +48,8 @@ How to write an entry:
 
 ### Fixed
 
+- Apps started from a template show their own mark on the canvas, on project cards and in search,
+  instead of Docker's.
 - The edge cuts off a client that sends its request headers slowly to hold connections open
   (slowloris): headers must arrive within 15 seconds, and idle connections close after two minutes.
 - A dialog's close button no longer sits on a plate, like the service sheet's.

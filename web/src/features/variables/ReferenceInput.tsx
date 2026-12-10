@@ -278,7 +278,7 @@ function Row({ m, active, refs, onHover, onPick }: { m: Match; active: boolean; 
     >
       <span className="flex size-5 shrink-0 items-center justify-center text-fg-muted">
         {svc ? (
-          <ServiceIcon service={{ kind: svc.kind as never, template: svc.template, icon: svc.template }} source={{ type: svc.sourceType } as SourceConfig} size="sm" className="size-5 rounded-[5px] bg-transparent" />
+          <ServiceIcon service={{ kind: svc.kind as never, template: svc.template, icon: svc.icon }} source={{ type: svc.sourceType } as SourceConfig} size="sm" className="size-5 rounded-[5px] bg-transparent" />
         ) : c.kind === 'shared' ? (
           <Globe2 className="size-4" />
         ) : c.kind === 'provided' ? (

@@ -277,7 +277,7 @@ function GlobalSearch({
                         go(() => void navigate({ to: '/projects/$projectId', params: { projectId: p.id }, search: { service: s.id } }))
                       }
                     >
-                      <ServiceIcon service={{ kind: s.kind, template: s.template, icon: s.template }} source={{ type: s.sourceType } as SourceConfig} size="sm" />
+                      <ServiceIcon service={{ kind: s.kind, template: s.template, icon: s.icon }} source={{ type: s.sourceType } as SourceConfig} size="sm" />
                       <span className="min-w-0 flex-1 truncate">{s.name}</span>
                       <span className="truncate text-[12px] text-fg-subtle">{p.name}</span>
                     </SearchItem>

@@ -24,6 +24,7 @@ export interface ReferenceScope {
   slug: string
   kind: string
   template: string
+  icon: string
   sourceType: string
   own: string[]
   provided: string[]

@@ -278,7 +278,7 @@ function ServiceTile({ projectId, s, size = 'md' }: { projectId: string; s: Prev
         )}
       >
         <ServiceIcon
-          service={{ kind: s.kind, template: s.template, icon: s.template }}
+          service={{ kind: s.kind, template: s.template, icon: s.icon }}
           source={{ type: s.sourceType } as SourceConfig}
           size={size === 'md' ? 'lg' : 'sm'}
           // A tile of its own here: the mark sits inside it, not to its edges.

@@ -176,9 +176,7 @@ export function CommandPalette({
                 <Group heading="Templates">
                   {stacks.data?.map((st) => (
                     <Item key={st.key} value={`template stack ${st.name} ${st.category}`} onSelect={() => !stack.isPending && stack.mutate(st.key)}>
-                      <span className="inline-flex size-7 items-center justify-center rounded-[8px] bg-surface-3">
-                        <StackMark icon={st.icon} className="size-4" />
-                      </span>
+                      <StackMark icon={st.icon} className="size-6" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{st.name}</span>
                         <span className="block truncate text-xs text-fg-subtle">{st.services.map((s) => s.name).join(' + ')} · {st.description}</span>

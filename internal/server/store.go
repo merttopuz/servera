@@ -463,6 +463,7 @@ type ServicePreview struct {
 	Name       string     `json:"name"`
 	Kind       string     `json:"kind"`
 	Template   string     `json:"template"`
+	Icon       string     `json:"icon"`
 	SourceType string     `json:"sourceType"`
 	Status     string     `json:"status"` // latest deployment, any environment; "" if never deployed
 	Trigger    string     `json:"trigger,omitempty"`
@@ -472,7 +473,7 @@ type ServicePreview struct {
 // ProjectPreviews returns, per project, its services with their latest deployment.
 func (s *Store) ProjectPreviews(ctx context.Context) map[uuid.UUID][]ServicePreview {
 	out := map[uuid.UUID][]ServicePreview{}
-	rows, err := s.db.Query(ctx, `SELECT sv.project_id, sv.id, sv.name, sv.kind, sv.template,
+	rows, err := s.db.Query(ctx, `SELECT sv.project_id, sv.id, sv.name, sv.kind, sv.template, sv.icon,
 		coalesce((SELECT si.config->'source'->>'type' FROM service_instances si WHERE si.service_id=sv.id LIMIT 1), ''),
 		coalesce(d.status, ''), coalesce(d.trigger, ''), d.created_at
 		FROM services sv
@@ -485,7 +486,7 @@ func (s *Store) ProjectPreviews(ctx context.Context) map[uuid.UUID][]ServicePrev
 	for rows.Next() {
 		var id uuid.UUID
 		var p ServicePreview
-		if rows.Scan(&id, &p.ID, &p.Name, &p.Kind, &p.Template, &p.SourceType, &p.Status, &p.Trigger, &p.At) == nil {
+		if rows.Scan(&id, &p.ID, &p.Name, &p.Kind, &p.Template, &p.Icon, &p.SourceType, &p.Status, &p.Trigger, &p.At) == nil {
 			out[id] = append(out[id], p)
 		}
 	}

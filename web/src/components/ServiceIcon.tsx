@@ -5,6 +5,8 @@ import mongodb from '@/assets/logos/mongodb.svg'
 import mysql from '@/assets/logos/mysql.svg'
 import postgresql from '@/assets/logos/postgresql.svg'
 import redis from '@/assets/logos/redis.svg'
+import { StackMark } from '@/features/new/StackMark'
+import { STACK_MARKS } from '@/features/new/stackMarks'
 import { cn } from '@/lib/cn'
 import { engineInfo } from '@/lib/serviceKind'
 import type { Service, SourceConfig } from '@/lib/types'
@@ -65,11 +67,18 @@ export function ServiceIcon({
   const glyph = size === 'sm' ? 'size-[18px]' : size === 'lg' ? 'size-9' : 'size-6'
   const logoSize = size === 'sm' ? 'size-6' : size === 'lg' ? 'size-11' : 'size-8'
   let content
-  const logo = logos[service.template] ?? logos[service.icon] ?? (source?.type === 'image' ? logoOfImage(source.image) : undefined)
+  // A database's logo first, then the mark of the template an app came from (stacks.go sets its
+  // icon), then the logo of a known image.
+  const logo = logos[service.template] ?? logos[service.icon]
+  const imageLogo = source?.type === 'image' ? logoOfImage(source.image) : undefined
   if (service.kind === 'bucket') {
     content = <Archive className={glyph} />
   } else if (logo) {
     content = <LogoMark logo={logo} className={logoSize} />
+  } else if (STACK_MARKS[service.icon]) {
+    content = <StackMark icon={service.icon} className={logoSize} />
+  } else if (imageLogo) {
+    content = <LogoMark logo={imageLogo} className={logoSize} />
   } else if (engine) {
     content = <Database className={glyph} />
   } else if (source?.type === 'repo') {

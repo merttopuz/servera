@@ -48,6 +48,7 @@ export interface ProjectListItem extends Project {
     name: string
     kind: string
     template: string
+    icon: string
     sourceType: string
     status: string
     trigger?: string

@@ -14,6 +14,7 @@ type ReferenceScope struct {
 	Slug       string   `json:"slug"`
 	Kind       string   `json:"kind"`
 	Template   string   `json:"template"`
+	Icon       string   `json:"icon"`
 	SourceType string   `json:"sourceType"`
 	Own        []string `json:"own"`
 	Provided   []string `json:"provided"`
@@ -75,7 +76,7 @@ func (s *Server) listReferences(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		env, _ := resolve(sv.ID, nil)
-		sc := ReferenceScope{ID: sv.ID.String(), Name: sv.Name, Slug: sv.Slug, Kind: sv.Kind, Template: sv.Template,
+		sc := ReferenceScope{ID: sv.ID.String(), Name: sv.Name, Slug: sv.Slug, Kind: sv.Kind, Template: sv.Template, Icon: sv.Icon,
 			SourceType: string(inst.Config.Source.Type), Own: []string{}, Provided: []string{}}
 		for k := range env {
 			switch {
