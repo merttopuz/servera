@@ -282,7 +282,7 @@ function ServiceTile({ projectId, s, size = 'md' }: { projectId: string; s: Prev
           source={{ type: s.sourceType } as SourceConfig}
           size={size === 'md' ? 'lg' : 'sm'}
           // A tile of its own here: the mark sits inside it, not to its edges.
-          className={size === 'md' ? 'size-7 [&_img]:size-7 [&_svg]:size-6' : 'size-[18px] [&_img]:size-[18px] [&_svg]:size-4'}
+          className={size === 'md' ? 'size-7 [&_img]:size-7 [&_span]:size-7 [&_svg]:size-6' : 'size-[18px] [&_img]:size-[18px] [&_span]:size-[18px] [&_svg]:size-4'}
         />
         {dot && (
           <span
