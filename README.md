@@ -29,7 +29,8 @@ automatic TLS, variables, logs, a clean dashboard) and drops the per-minute mete
   and address across deploys, restarts and moves, checked with long-running clients in Node, Bun,
   Python, Go and Java ([ADR 0028](docs/adr/0028-stable-service-addresses.md)).
 - **Start in one step**: a repository, a database, a Docker image or a template (n8n, Uptime Kuma,
-  Umami, Metabase, Gitea, Ghost, Directus) from one palette, with its database wired by references.
+  Umami, Metabase, Gitea, Ghost, Directus, GlitchTip) from one palette, with its database wired by
+  references.
 - **Domains with automatic TLS**, optionally set up through Cloudflare's API.
 - **Move from Railway**: import a project with its services, variables and domains, and copy its
   Postgres, MySQL, MariaDB, Redis and MongoDB data.

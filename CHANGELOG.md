@@ -13,6 +13,11 @@ How to write an entry:
 
 ## Unreleased
 
+### Added
+
+- **GlitchTip template.** Error tracking that works with Sentry's SDKs, with uptime monitoring, in
+  one step: GlitchTip with its Postgres (started with the lock pool GlitchTip needs) and Redis.
+
 ## v0.1.0-rc.9 (2026-12-11)
 
 ### Added

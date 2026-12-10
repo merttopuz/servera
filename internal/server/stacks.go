@@ -40,6 +40,10 @@ type StackService struct {
 	// Variables may hold ${{secret}} (a new random secret) and ${{@ref.VAR}} (another service's
 	// variable); ${{VAR}} and ${{SERVERA_…}} keep their usual meaning.
 	Variables map[string]string `json:"variables,omitempty"`
+	// Settings are server settings a Postgres database starts with (name=value), added to its
+	// start command as -c options, for apps that need more than the defaults. They stay in the
+	// service's start command, where they can be changed like any other.
+	Settings []string `json:"settings,omitempty"`
 }
 
 var stacks = []Stack{
@@ -152,6 +156,28 @@ var stacks = []Stack{
 			{Ref: "db", Name: "Postgres", Database: "postgres"},
 		},
 	},
+	{
+		Key: "glitchtip", Name: "GlitchTip", Icon: "glitchtip", Category: "Monitoring", License: "MIT",
+		Website: "https://glitchtip.com", Description: "Error tracking that works with Sentry's SDKs, with uptime monitoring, on Postgres and Redis.",
+		Services: []StackService{
+			// all_in_one runs the background worker inside the web process, so one service is
+			// enough. Self-signup closes once the first account exists.
+			{Ref: "app", Name: "GlitchTip", Image: "glitchtip/glitchtip:7", Port: 8000, Volume: "/code/uploads", Domain: true, Variables: map[string]string{
+				"SERVER_ROLE":              "all_in_one",
+				"DATABASE_URL":             "${{@db.DATABASE_URL}}",
+				"VALKEY_URL":               "${{@cache.REDIS_URL}}",
+				"SECRET_KEY":               "${{secret}}",
+				"GLITCHTIP_DOMAIN":         "https://${{SERVERA_PUBLIC_DOMAIN}}",
+				"DEFAULT_FROM_EMAIL":       "glitchtip@${{SERVERA_PUBLIC_DOMAIN}}",
+				"EMAIL_URL":                "consolemail://",
+				"ENABLE_USER_REGISTRATION": "False",
+			}},
+			// GlitchTip's tables are partitioned and take more locks than Postgres's default pool
+			// holds; its install guide requires 512.
+			{Ref: "db", Name: "Postgres", Database: "postgres", Settings: []string{"max_locks_per_transaction=512"}},
+			{Ref: "cache", Name: "Redis", Database: "valkey"},
+		},
+	},
 }
 
 func stackByKey(key string) (Stack, bool) {
@@ -257,6 +283,9 @@ func (s *Server) createStack(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				s.fail(w, err)
 				return
+			}
+			for _, setting := range ss.Settings {
+				cfg.Deploy.StartCommand += " -c " + setting
 			}
 			ns.Config, ns.Variables = cfg, vars
 		} else {

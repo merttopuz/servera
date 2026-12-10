@@ -6,6 +6,9 @@ import { STACK_MARKS } from './stackMarks'
 export function StackMark({ icon, className }: { icon: string; className?: string }) {
   const m = STACK_MARKS[icon]
   if (!m) return <Layers className={cn('text-fg-muted', className)} aria-hidden />
+  if (m.full) {
+    return <img src={m.src} alt="" aria-hidden draggable={false} className={cn('shrink-0 object-contain logo-lift', className)} />
+  }
   return (
     <span
       aria-hidden

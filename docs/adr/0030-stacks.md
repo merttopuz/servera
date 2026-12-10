@@ -46,3 +46,6 @@ format stable enough for others, and trust in images nobody here has run.
 - An app's image is pinned by digest when it deploys and its updates are found like any image's
   (ADR 0029).
 - Adding a stack costs its test run; the catalog stays small and trustworthy.
+- A stack's Postgres can start with server settings its app requires (GlitchTip's
+  `max_locks_per_transaction`), as `-c` options of the database's start command; afterwards they are
+  that service's own, changed like any other start option.

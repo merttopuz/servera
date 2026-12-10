@@ -42,6 +42,14 @@ func TestStacksAreWired(t *testing.T) {
 					t.Errorf("%s/%s: %s %s is not offered (%v)", st.Key, ss.Ref, ss.Database, ss.Version, tpl.Versions)
 				}
 			}
+			if len(ss.Settings) > 0 && ss.Database != "postgres" {
+				t.Errorf("%s/%s: settings are for Postgres databases only", st.Key, ss.Ref)
+			}
+			for _, setting := range ss.Settings {
+				if !stackSetting.MatchString(setting) {
+					t.Errorf("%s/%s: setting %q is not name=value", st.Key, ss.Ref, setting)
+				}
+			}
 			for k, v := range ss.Variables {
 				for _, m := range varRef.FindAllStringSubmatch(v, -1) {
 					target, ok := refs[m[1]]
@@ -61,6 +69,10 @@ func TestStacksAreWired(t *testing.T) {
 		}
 	}
 }
+
+// stackSetting is a Postgres setting a stack may start its database with: a lowercase name and a
+// plain value, without spaces or quotes, so it stays one -c option in the start command.
+var stackSetting = regexp.MustCompile(`^[a-z_.]+=[A-Za-z0-9_.]+$`)
 
 func TestStackValue(t *testing.T) {
 	slugs := map[string]string{"db": "postgres-2"}

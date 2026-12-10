@@ -189,7 +189,7 @@ function RootView({
         <Row value="database postgres postgresql mysql mariadb redis valkey mongodb" icon={<Database className="size-4" />} more onSelect={() => go('database')}>
           Database
         </Row>
-        <Row value="template stack app n8n umami ghost gitea metabase directus uptime kuma" icon={<Layers className="size-4" />} more onSelect={() => go('template')}>
+        <Row value="template stack app n8n umami ghost gitea metabase directus uptime kuma glitchtip" icon={<Layers className="size-4" />} more onSelect={() => go('template')}>
           Template
         </Row>
         <Row value="docker image container registry" icon={<Container className="size-4" />} more onSelect={() => go('image', image ?? '')}>

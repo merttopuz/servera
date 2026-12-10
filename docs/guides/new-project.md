@@ -29,9 +29,14 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Gitea | Gitea (with a volume), Postgres | MIT |
 | Ghost | Ghost (with a volume), MySQL 8.4 | MIT |
 | Directus | Directus (with a volume), Postgres | BSL-1.1 |
+| GlitchTip | GlitchTip (with a volume), Postgres, Redis | MIT |
 
 Each app gets a generated domain, its database's connection through references
 (`${{Postgres.PGHOST}}`…) and new secrets of its own. Directus's first admin is
-`admin@example.com` with the generated `ADMIN_PASSWORD` (its Variables tab). The same templates are
+`admin@example.com` with the generated `ADMIN_PASSWORD` (its Variables tab). GlitchTip's first
+account is the one you sign up with; sign-up closes after it (`ENABLE_USER_REGISTRATION`), and
+its emails go to its log until you set `EMAIL_URL` to an SMTP server. Its Postgres starts with
+`-c max_locks_per_transaction=512`, which GlitchTip's migrations need; the option stays in the
+database's start command (Settings → Deploy), where it can be changed. The same templates are
 in a project's **Add** palette. They are ordinary services afterwards: change anything.
 [ADR 0030](../adr/0030-stacks.md) says how a template is added.

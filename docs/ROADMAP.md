@@ -89,8 +89,8 @@ lists what is done (✅) and what remains.
 - ✅ Starting a project from one palette: a GitHub repository (the GitHub App's, or a pasted URL), a
   database, a template, a Docker image, a bucket, an import from Railway or an empty project
   ([guide](guides/new-project.md))
-- ✅ Templates: n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost and Directus with the databases they
-  need, wired by references ([ADR 0030](adr/0030-stacks.md))
+- ✅ Templates: n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost, Directus and GlitchTip with the
+  databases they need, wired by references ([ADR 0030](adr/0030-stacks.md))
 - ✅ One stable private name and address per service across deploys, restarts and moves, checked
   with long-running clients ([ADR 0028](adr/0028-stable-service-addresses.md))
 - ✅ Canvases laid out by how requests flow, with Arrange
