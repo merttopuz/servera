@@ -11,9 +11,10 @@ work on it together, one per team or client ([ADR 0042](../adr/0042-workspaces.m
 The workspace's name in the bar is a menu:
 
 - the workspaces you are in, each with its number of projects; pick one to switch to it;
-- **New Workspace…** makes one, which you own, and switches to it;
-- **Settings**: its name and logo (owners and admins), and its **Members**;
-- **Delete**, offered for an empty workspace you own; your last workspace stays.
+- **New Workspace** makes one, which you own, and switches to it;
+- **Workspace Settings** opens Settings → the workspace's own group: **General** (its logo, its name,
+  and deleting it, for an empty workspace you own; your last workspace stays) for owners and admins,
+  and **Members** for everyone in it.
 
 A workspace can have a **logo**, shown next to its name in the bar and the menu; without one, the
 name stands alone. Any image the browser can open works: it is cropped to its centre and kept as a
@@ -27,7 +28,7 @@ every workspace.
 
 ## Members and invitations
 
-Workspace settings → **Members** lists who is in the workspace and with which role:
+Settings → **Members** lists who is in the current workspace and with which role:
 
 | Role | Can |
 | --- | --- |

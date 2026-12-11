@@ -37,7 +37,7 @@ one, that rule would hand servers, backups, updates and every installation setti
    would otherwise ask for the same hostname. Existing installations have one workspace, so no slug
    changes.
 6. **The dashboard follows one workspace at a time.** The workspace name in the bar is a switcher
-   (create, rename, delete), with the workspace's logo when it has one: a square PNG or JPEG kept
+   (switch, create, and a way to the workspace's group in Settings: name, logo, deleting it), with the workspace's logo when it has one: a square PNG or JPEG kept
    in the database (at most 256 KiB), never SVG, and nothing in its place without one. The chosen workspace is remembered per browser; the projects page lists
    its projects, and new projects, Compose and Railway imports go to it. Opening a project switches
    to the project's workspace. The CLI already takes `--workspace` and the MCP server lists
