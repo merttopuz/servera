@@ -15,6 +15,9 @@ How to write an entry:
 
 ### Added
 
+- **Activepieces template.** No-code automation with hundreds of integrations, in one step:
+  Activepieces on Postgres and Redis, where the first account is the admin and others join by
+  invitation.
 - **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
   access token, their repositories show in the repository picker, private ones build, every push
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the
