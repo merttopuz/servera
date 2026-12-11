@@ -76,7 +76,10 @@ PID=$(echo "$P" | json 'd["project"]["id"]')
 ENV=$(echo "$P" | json 'd["environment"]["id"]')
 
 step "1. Five databases with a TCP proxy each"
-# svc_<template> and port_<template> hold each database's service id and public port.
+# svc_<template> and port_<template> hold each database's service id and public port (set with
+# printf -v below: bash 3.2, macOS's, has no associative arrays).
+svc_postgres="" svc_mysql="" svc_mariadb="" svc_valkey="" svc_mongo=""
+port_postgres="" port_mysql="" port_mariadb="" port_valkey="" port_mongo=""
 for t in postgres mysql mariadb valkey mongo; do
   id=$(api POST "/projects/$PID/services" "{\"template\":\"$t\"}" | json 'd["id"]')
   printf -v "svc_$t" '%s' "$id"
