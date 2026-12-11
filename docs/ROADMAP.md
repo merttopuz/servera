@@ -144,6 +144,40 @@ lists what is done (✅) and what remains.
   Overview section, System Settings–style settings ([experience design](design/experience.md))
 - ⏳ Next: shared certificates across nodes, network/DNS logs
 
+## Road to 1.0
+
+Servera is an open-source alternative to Railway for anyone who runs their own servers. 1.0 is
+the release people can bet a business on: what it does, it does reliably, and upgrading never
+loses data. The release candidates move toward it on four tracks; 1.0 ships when every ○ below is ✅.
+
+**Reliability**
+- ✅ Upgrades from the previous release tested on every release (`scripts/upgrade-path-test.sh`);
+  ○ from every earlier 1.x once 1.0 is out
+- ○ Highly available Postgres out of beta: a long run under load, and the three-node nemesis on the
+  dev stack (M12.5 step 2)
+- ○ Control-plane Postgres major-version upgrades
+- ○ An external security review, and its findings fixed
+
+**Adoption**
+- ✅ One-command install, checked on Hetzner, DigitalOcean and Vultr
+- ○ A documentation site built from `docs/`, searchable
+- ○ A short demo of the first deploy, from install to a running app
+
+**Breadth**
+- ○ GitLab and Gitea/Forgejo as well as GitHub: deploys on push, pull request previews, the
+  repository picker (today public repositories of any host build, but only GitHub is integrated)
+- ○ 25 or more templates, most from contributors ([templates/README.md](../templates/README.md))
+- ○ Sign-in through an identity provider (OIDC) for teams
+
+**Community**
+- ✅ Contributors' pull requests reviewed and tested end to end ([CONTRIBUTING.md](../CONTRIBUTING.md))
+- ○ Good first issues kept open for newcomers (templates, guides)
+- ○ GitHub Discussions for questions
+- ○ A regular release cadence
+
+From 1.0 on, the API (`/api/v1`), the CLI's commands and flags, `servera.ts` and the template format
+change only in ways that keep working, and anything to remove is deprecated for a release first.
+
 ---
 
 ## M0: Research and decisions ✅
