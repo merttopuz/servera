@@ -57,7 +57,9 @@ warning at every start that the token is in plain text, which is expected. To ke
 open a shell with `servera ssh -s Vaultwarden`, run `/vaultwarden hash`, put its output in
 `ADMIN_TOKEN` and redeploy; `/admin` then asks for the password you typed.
 
-The same templates are in a project's **Add** palette, `servera add -t <key>`
+The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
+shows one category, and the search covers names, categories and descriptions. The same templates are
+in a project's **Add** palette (a few until you type, then all of them), `servera add -t <key>`
 (`servera add -t list` lists them) and the `deploy-template` MCP tool. They are ordinary services
 afterwards: change anything.
 

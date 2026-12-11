@@ -189,7 +189,9 @@ export function CommandPalette({
                   ])}
                 </Group>
                 <Group heading="Templates">
-                  {stacks.data?.map((st) => (
+                  {/* The whole catalog once the person searches; until then a few, so Storage and the
+                      services below stay in reach. */}
+                  {(search.trim() ? stacks.data : stacks.data?.slice(0, 5))?.map((st) => (
                     <Item key={st.key} value={`template stack ${st.name} ${st.category}`} onSelect={() => !stack.isPending && stack.mutate(st.key)}>
                       <StackMark icon={st.icon} className="size-6" />
                       <span className="min-w-0 flex-1">
@@ -199,6 +201,9 @@ export function CommandPalette({
                       {stack.isPending && stack.variables === st.key && <span className="text-xs text-fg-muted">Creating…</span>}
                     </Item>
                   ))}
+                  {!search.trim() && (stacks.data?.length ?? 0) > 5 && (
+                    <p className="px-2.5 py-1.5 text-xs text-fg-subtle">Type to search all {stacks.data?.length} templates</p>
+                  )}
                 </Group>
                 <Group heading="Storage">
                   <Item value="bucket s3 object storage files uploads" onSelect={createBucket}>

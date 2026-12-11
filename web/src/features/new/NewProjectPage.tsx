@@ -4,6 +4,8 @@ import { Command } from 'cmdk'
 import {
   ArrowLeft,
   Bot,
+  Check,
+  ChevronDown,
   ChevronRight,
   Container,
   Database,
@@ -21,6 +23,7 @@ import {
 import { useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { GitHubMark, ServiceIcon } from '@/components/ServiceIcon'
+import { MenuContent, MenuItem, MenuRoot, MenuSeparator, MenuTrigger } from '@/components/ui/Menu'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
@@ -345,36 +348,91 @@ function DatabaseView({ query, setQuery, busy, back, onPick }: ViewProps & { bac
 
 function TemplateView({ query, setQuery, busy, back, onPick }: ViewProps & { back: () => void; onPick: (st: Stack) => void }) {
   const stacks = useQuery({ queryKey: ['stacks'], queryFn: api.stacks, staleTime: Infinity })
+  const [category, setCategory] = useState<string>()
+  const all = stacks.data ?? []
+  // Categories in alphabetical order, each with its templates by name; a chosen one narrows the list
+  // and the search still runs over names, categories and descriptions.
+  const categories = [...new Set(all.map((st) => st.category))].sort((a, b) => a.localeCompare(b))
+  const shown = categories.filter((c) => !category || c === category)
+  const item = (st: Stack) => (
+    <Command.Item
+      key={st.key}
+      value={`${st.name} ${st.key} ${st.category} ${st.description}`}
+      onSelect={() => !busy && onPick(st)}
+      className="flex cursor-pointer items-start gap-3 rounded-[10px] px-3 py-2.5 data-[selected=true]:bg-surface-2"
+    >
+      <StackMark icon={st.icon} className="mt-0.5 size-6" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-[14px] font-medium">
+          {st.name}
+          {busy === `stack:${st.key}` && <Loader2 className="size-3.5 animate-spin text-fg-muted" />}
+        </span>
+        <span className="mt-0.5 block text-[12.5px] leading-snug text-fg-muted">{st.description}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-fg-subtle">
+          <span>{st.services.map((s) => s.name).join(' + ')}</span>
+          <span>{st.license}</span>
+        </span>
+      </span>
+    </Command.Item>
+  )
   return (
     <Command label="Templates" loop>
-      <PaletteInput back={back} value={query} onChange={setQuery} placeholder="Search templates" />
+      <PaletteInput
+        back={back}
+        value={query}
+        onChange={setQuery}
+        placeholder={all.length ? `Search ${all.length} templates` : 'Search templates'}
+        trailing={
+          categories.length > 1 && (
+            // One menu however many categories there are, so the list never moves down as they grow.
+            <MenuRoot>
+              <MenuTrigger
+                className={cn(
+                  'inline-flex h-7 shrink-0 items-center gap-1 rounded-[7px] px-2 text-[12.5px] transition-colors outline-none',
+                  'hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/30 data-[state=open]:bg-surface-2',
+                  category ? 'font-medium text-fg' : 'text-fg-muted',
+                )}
+              >
+                {category ?? 'All categories'}
+                <ChevronDown className="size-3.5 text-fg-subtle" />
+              </MenuTrigger>
+              <MenuContent className="max-h-[min(50vh,360px)] overflow-y-auto">
+                <CategoryItem name="All categories" count={all.length} on={!category} onSelect={() => setCategory(undefined)} />
+                <MenuSeparator />
+                {categories.map((c) => (
+                  <CategoryItem key={c} name={c} count={all.filter((st) => st.category === c).length} on={category === c} onSelect={() => setCategory(c)} />
+                ))}
+              </MenuContent>
+            </MenuRoot>
+          )
+        }
+      />
       <Command.List className="max-h-[min(60vh,500px)] overflow-y-auto p-1.5">
         {stacks.isPending && <Note>Loading…</Note>}
         <Command.Empty className="px-3 py-6 text-center text-[13px] text-fg-muted">No template matches.</Command.Empty>
-        {stacks.data?.map((st) => (
-          <Command.Item
-            key={st.key}
-            value={`${st.name} ${st.category} ${st.description}`}
-            onSelect={() => !busy && onPick(st)}
-            className="flex cursor-pointer items-start gap-3 rounded-[10px] px-3 py-2.5 data-[selected=true]:bg-surface-2"
+        {shown.map((c) => (
+          <Command.Group
+            key={c}
+            heading={category ? undefined : c}
+            className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[11.5px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-fg-subtle"
           >
-            <StackMark icon={st.icon} className="mt-0.5 size-6" />
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-[14px] font-medium">
-                {st.name}
-                {busy === `stack:${st.key}` && <Loader2 className="size-3.5 animate-spin text-fg-muted" />}
-              </span>
-              <span className="mt-0.5 block text-[12.5px] leading-snug text-fg-muted">{st.description}</span>
-              <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-fg-subtle">
-                <span>{st.category}</span>
-                <span>{st.services.map((s) => s.name).join(' + ')}</span>
-                <span>{st.license}</span>
-              </span>
-            </span>
-          </Command.Item>
+            {all
+              .filter((st) => st.category === c)
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map(item)}
+          </Command.Group>
         ))}
       </Command.List>
     </Command>
+  )
+}
+
+function CategoryItem({ name, count, on, onSelect }: { name: string; count: number; on: boolean; onSelect: () => void }) {
+  return (
+    <MenuItem onSelect={onSelect} icon={<Check className={cn(!on && 'invisible')} />}>
+      <span className="flex-1">{name}</span>
+      <span className="pl-4 text-[11.5px] tabular-nums opacity-60">{count}</span>
+    </MenuItem>
   )
 }
 
