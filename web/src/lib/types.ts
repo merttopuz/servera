@@ -993,10 +993,12 @@ export interface GitHubStatus {
   /** Whether GitHub can reach this installation for webhooks (public HTTPS URL). */
   webhooks: boolean
   publicUrl: string
-  staticToken: boolean
+  staticToken?: boolean
   app?: { slug: string; name: string; owner: string; htmlUrl: string }
   installUrl?: string
   installations?: GitHubInstallation[]
+  /** Every workspace and the GitHub accounts it may use: logins, "@token", or "*" for all (administrator only). */
+  workspaces?: Array<{ id: UUID; name: string; accounts: string[] }>
   error?: string
 }
 

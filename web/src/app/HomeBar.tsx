@@ -9,7 +9,7 @@ import { Kbd } from '@/components/ui/Kbd'
 import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/Popover'
 import { cn } from '@/lib/cn'
 import { isMac } from '@/lib/platform'
-import { meQuery, useNodes, useProjects, versionQuery } from '@/lib/queries'
+import { meQuery, useIsAdmin, useNodes, useProjects, versionQuery } from '@/lib/queries'
 import type { ProjectListItem, SourceConfig } from '@/lib/types'
 import { AccountMenu } from './AppShell'
 import { Logo } from './Logo'
@@ -42,7 +42,8 @@ export function HomeBar({ onShortcuts, onNewProject, onImport }: { onShortcuts: 
   const update = version.data?.updateAvailable ? version.data.latest?.version : undefined
   const tabs: Array<{ to: '/' | '/nodes' | '/agents' | '/settings'; label: string; active: boolean; hash?: string; note?: string; ai?: boolean }> = [
     { to: '/', label: 'Projects', active: path === '/' },
-    { to: '/nodes', label: 'Servers', active: path.startsWith('/nodes') },
+    // Servers are the installation's: its administrator's place (ADR 0042).
+    ...(isOwner ? [{ to: '/nodes' as const, label: 'Servers', active: path.startsWith('/nodes') }] : []),
     { to: '/agents', label: 'Agents', active: path.startsWith('/agents'), ai: true },
     // Everyone has account settings (ADR 0043); the installation's panes are the administrator's.
     { to: '/settings', label: 'Settings', active: path.startsWith('/settings'), hash: update ? 'updates' : undefined, note: update ? `Servera ${update} is available` : undefined },
@@ -225,6 +226,7 @@ function GlobalSearch({
 }) {
   const projects = useProjects()
   const navigate = useNavigate()
+  const isAdmin = useIsAdmin()
   const go = (fn: () => void) => {
     onOpenChange(false)
     fn()
@@ -288,10 +290,12 @@ function GlobalSearch({
                   <FolderKanban className="size-4 text-fg-muted" />
                   Projects
                 </SearchItem>
-                <SearchItem value="go servers nodes" onSelect={() => go(() => void navigate({ to: '/nodes' }))}>
-                  <Server className="size-4 text-fg-muted" />
-                  Servers
-                </SearchItem>
+                {isAdmin && (
+                  <SearchItem value="go servers nodes" onSelect={() => go(() => void navigate({ to: '/nodes' }))}>
+                    <Server className="size-4 text-fg-muted" />
+                    Servers
+                  </SearchItem>
+                )}
                 <SearchItem value="go agents ai mcp claude cursor codex" onSelect={() => go(() => void navigate({ to: '/agents' }))}>
                   <Bot className="size-4 text-fg-muted" />
                   Agents

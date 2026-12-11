@@ -38,6 +38,12 @@ How to write an entry:
 
 ### Changed
 
+- **Workspaces are kept apart.** Only the administrator creates workspaces; GitHub accounts are given
+  to workspaces (Settings → GitHub), so a member of one never reaches another's private
+  repositories; a service cannot run another service's build; names under the installation's domain
+  are generated; server details and metrics are the administrator's; a database's shell, image and
+  start command need an admin; live events and invitations stay within their workspace
+  ([ADR 0042](docs/adr/0042-workspaces.md#amendment-isolation-between-workspaces-2026-12-11)).
 - **The installation's administrator is a person, not a workspace's owner.** Servers and the
   installation's settings belong to whoever set Servera up (and, on an upgrade, to whoever owns a
   workspace today), so making a workspace never hands them out. Project slugs are now unique across

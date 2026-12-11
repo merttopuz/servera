@@ -268,6 +268,10 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, errForbidden) // only an owner makes an owner
 		return
 	}
+	if !s.inviteLimiter.allow(principal(r.Context()).UserID.String()) {
+		writeError(w, http.StatusTooManyRequests, "too many invitations this hour; try again later")
+		return
+	}
 	members, err := s.store.ListMembers(r.Context(), id)
 	if err != nil {
 		s.fail(w, err)

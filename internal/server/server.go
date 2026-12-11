@@ -116,6 +116,8 @@ type Server struct {
 	loginLimiter *limiter
 	// accountLimiter caps failed sign-ins per account, whatever address they come from.
 	accountLimiter *limiter
+	// inviteLimiter bounds invitations per user, which can send mail through the installation's SMTP.
+	inviteLimiter *limiter
 	// challenges are sign-ins waiting for their second step (account.go).
 	challenges challenges
 	proxies    *trustedProxies
@@ -137,7 +139,7 @@ func New(cfg Config, pool *pgxpool.Pool, box *secretbox.Box, web http.Handler, l
 	if cfg.GitHubAPIURL != "" {
 		githubAPI = strings.TrimSuffix(cfg.GitHubAPIURL, "/")
 	}
-	s := &Server{cfg: cfg, log: log, store: NewStore(pool, box), web: web, loginLimiter: newLimiter(10, time.Minute),
+	s := &Server{cfg: cfg, log: log, store: NewStore(pool, box), web: web, loginLimiter: newLimiter(10, time.Minute), inviteLimiter: newLimiter(30, time.Hour),
 		logQueue: make(chan []protocol.ShippedLog, 1000)}
 	s.store.subnetReuseAfter = cfg.SubnetReuseAfter
 	s.hub = newHub(s)

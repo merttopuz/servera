@@ -154,6 +154,10 @@ else
   [ "$FAILED" -eq 0 ] && ok "the app answered all $TOTAL requests during the upgrade" || fail "$FAILED of $TOTAL requests failed while the edge did not change"
 fi
 data_kept "$V1"
+# ADR 0042: the installation's administrator became a flag on the user; whoever owned a workspace
+# before the upgrade administers the installation after it.
+check "the owner still administers the installation" '"admin":true' "$API/me"
+check "and reaches its settings" '"connected"' "$API/settings/cloudflare"
 check "pre-upgrade backup written" "before-upgrade.dump" "ls /var/lib/servera/upgrade-backups/"
 check "the stack definition is $V1's" "same" "cmp /opt/servera/compose.yaml <(docker run --rm --entrypoint cat $REG-agent:$V1 /usr/local/share/servera/compose.yaml) && echo same"
 

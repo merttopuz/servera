@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
 import { Kbd } from '@/components/ui/Kbd'
 import { api, errorMessage } from '@/lib/api'
+import { useGitHubRepos } from '@/lib/workspace'
 import { relativeTime } from '@/lib/format'
 import { keys, useTemplates } from '@/lib/queries'
 import type { CanvasService, CreateServiceInput, GitHubRepo, Service, Template } from '@/lib/types'
@@ -418,7 +419,7 @@ function SourceForm({
 
 /** Repositories the GitHub App can read, filtered by what is typed. Hidden without an app. */
 function RepoSuggestions({ query, onPick }: { query: string; onPick: (r: GitHubRepo) => void }) {
-  const repos = useQuery({ queryKey: ['github', 'repos'], queryFn: api.githubRepos, staleTime: 60_000, retry: false, meta: { silent: true } })
+  const repos = useGitHubRepos()
   const q = query.trim().toLowerCase()
   const matches = useMemo(() => {
     const list = repos.data ?? []

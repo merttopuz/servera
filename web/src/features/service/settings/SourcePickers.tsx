@@ -6,6 +6,7 @@ import { GitHubMark } from '@/components/ServiceIcon'
 import { Input } from '@/components/ui/Input'
 import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/Popover'
 import { api, errorMessage } from '@/lib/api'
+import { useGitHubRepos, useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { GITHUB_REPO_RE as REPO_RE, repoName } from '@/lib/github'
@@ -21,7 +22,7 @@ const itemClass =
 export function RepoPicker({ value, onChange }: { value: string; onChange: (repo: string, defaultBranch?: string) => void }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const repos = useQuery({ queryKey: ['github', 'repos'], queryFn: api.githubRepos, staleTime: 60_000, retry: false, meta: { silent: true } })
+  const repos = useGitHubRepos()
   const list = [...(repos.data ?? [])].sort((a, b) => b.pushedAt.localeCompare(a.pushedAt))
   const typed = repoName(q)
   const custom = REPO_RE.test(typed) && !list.some((r) => r.fullName.toLowerCase() === typed.toLowerCase())
@@ -87,10 +88,11 @@ export function RepoPicker({ value, onChange }: { value: string; onChange: (repo
 export function BranchPicker({ repo, value, onChange }: { repo: string; value: string; onChange: (branch: string) => void }) {
   const [open, setOpen] = useState(false)
   const name = repoName(repo)
+  const { current } = useWorkspace()
   const branches = useQuery({
-    queryKey: ['github', 'branches', name],
-    queryFn: () => api.githubBranches(name),
-    enabled: REPO_RE.test(name),
+    queryKey: ['github', 'branches', name, current?.id ?? ''],
+    queryFn: () => api.githubBranches(name, current?.id as string),
+    enabled: REPO_RE.test(name) && !!current,
     staleTime: 60_000,
     retry: false,
     meta: { silent: true },

@@ -30,7 +30,7 @@ psql() { docker exec -i servera-db psql -U servera -d servera -tAq "$@"; }
 invite() { body "$ADMIN" POST "/workspaces/$W/invites" "$(printf '{"email":"%s","role":"%s"}' "$1" "$2")" | json 'd["token"]'; }
 
 cleanup() {
-  psql -c "DELETE FROM workspaces WHERE id IN (SELECT id FROM workspaces WHERE name LIKE 'Team $STAMP%');
+  psql -c "UPDATE workspaces SET deleted_at=now() WHERE name LIKE 'Team $STAMP%' AND deleted_at IS NULL;
            DELETE FROM users WHERE email IN ('$NEWMAIL','$OTHERMAIL');" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }

@@ -29,7 +29,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { keys, useTemplates } from '@/lib/queries'
-import { useWorkspace } from '@/lib/workspace'
+import { useGitHubRepos, useWorkspace } from '@/lib/workspace'
 import type { CreateServiceInput, Stack } from '@/lib/types'
 import { ImportRailwayDialog } from '../projects/ImportRailwayDialog'
 import { MarkField } from './MarkField'
@@ -249,7 +249,7 @@ function RootView({
 }
 
 function RepoView({ query, setQuery, busy, back, onPick }: ViewProps & { back: () => void; onPick: (repo: string, branch?: string) => void }) {
-  const repos = useQuery({ queryKey: ['github', 'repos'], queryFn: api.githubRepos, staleTime: 60_000, retry: false, meta: { silent: true } })
+  const repos = useGitHubRepos()
   const list = useMemo(() => [...(repos.data ?? [])].sort((a, b) => b.pushedAt.localeCompare(a.pushedAt)), [repos.data])
   const q = query.trim()
   const pasted = REPO_URL.exec(q)?.[1] ?? (q.startsWith('https://') ? q : undefined)

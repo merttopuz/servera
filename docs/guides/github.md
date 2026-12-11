@@ -14,6 +14,10 @@ creates its own app; no shared third-party app ever gets access to your code.
 
 Install the app on more accounts or organizations with **Install on another account**.
 
+With more than one workspace, Settings → GitHub → **Workspaces** says which accounts each workspace
+may use: its members list, build and preview only those accounts' private repositories. The token in
+`SERVERA_GITHUB_TOKEN` is one more account there. See [Workspaces](workspaces.md#github).
+
 ## What the app can do
 
 | Permission | Used for |

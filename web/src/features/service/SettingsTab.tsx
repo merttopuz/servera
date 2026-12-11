@@ -40,6 +40,7 @@ import { Input, Select, Switch } from '@/components/ui/Input'
 import { Kbd } from '@/components/ui/Kbd'
 import { Skeleton, SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
+import { githubReposQuery, useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/cn'
 import { ImageUpdate } from './settings/ImageUpdate'
 import { BranchPicker, RepoPicker } from './settings/SourcePickers'
@@ -438,11 +439,12 @@ function SourceSettings({ draft, ctx }: { draft: Draft; ctx: ServicePanelContext
   const [disconnect, setDisconnect] = useState(false)
   const repo = repoName(c.source.repo)
   const qc = useQueryClient()
+  const { current: workspace } = useWorkspace()
   const startEditing = () => {
     setBefore({ ...c.source })
     setEditing(true)
     // Listing every repository takes GitHub a few seconds: start before the list is opened.
-    void qc.prefetchQuery({ queryKey: ['github', 'repos'], queryFn: api.githubRepos, staleTime: 60_000 })
+    void qc.prefetchQuery(githubReposQuery(workspace?.id))
   }
   return (
     <>

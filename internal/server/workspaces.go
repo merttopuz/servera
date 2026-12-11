@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Workspaces (ADR 0042): any signed-in user creates one and owns it; its owner or an admin renames
+// Workspaces (ADR 0042): the installation's administrator creates one and owns it; its owner or an admin renames
 // it; its owner deletes it once it has no projects. A project moves between two workspaces its
 // mover administers. The installation's administrator is a separate flag on the user.
 
@@ -29,6 +29,8 @@ func workspaceName(name string) (string, error) {
 func (s *Server) createWorkspace(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name string `json:"name"`
+		// GitHub accounts the workspace may use (logins, "@token", "*"); none when left out.
+		GitHub []string `json:"github"`
 	}
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
@@ -39,6 +41,17 @@ func (s *Server) createWorkspace(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "a restricted token cannot create workspaces")
 		return
 	}
+	// A workspace runs containers on the installation's servers: the administrator makes them, and
+	// gives them to people as their owners (ADR 0042, amended).
+	if !s.isInstanceAdmin(r) {
+		writeError(w, http.StatusForbidden, "only the installation's administrator creates workspaces")
+		return
+	}
+	accounts, ok := normalizeGitHubAccounts(in.GitHub)
+	if !ok {
+		writeError(w, http.StatusUnprocessableEntity, `github accounts are GitHub logins, "@token" or "*"`)
+		return
+	}
 	name, err := workspaceName(in.Name)
 	if err != nil {
 		s.fail(w, err)
@@ -46,6 +59,10 @@ func (s *Server) createWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	ws, err := s.store.CreateWorkspace(r.Context(), p.UserID, name)
 	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if err := s.store.SetGitHubAccess(r.Context(), ws.ID, accounts); err != nil {
 		s.fail(w, err)
 		return
 	}

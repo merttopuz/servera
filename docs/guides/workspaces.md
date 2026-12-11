@@ -11,7 +11,8 @@ work on it together, one per team or client ([ADR 0042](../adr/0042-workspaces.m
 The workspace's name in the bar is a menu:
 
 - the workspaces you are in, each with its number of projects; pick one to switch to it;
-- **New Workspace** makes one, which you own, and switches to it;
+- **New Workspace** (the installation's administrator) makes one, which you own, and switches to
+  it; tick the GitHub accounts its members may deploy from;
 - **Workspace Settings** opens Settings → the workspace's own group: **General** (its logo, its name,
   and deleting it, for an empty workspace you own; your last workspace stays) for owners and admins,
   and **Members** for everyone in it.
@@ -32,10 +33,10 @@ Settings → **Members** lists who is in the current workspace and with which ro
 
 | Role | Can |
 | --- | --- |
-| Viewer | See projects, deployments, logs and metrics. |
-| Member | Also deploy, and change services, variables and domains. |
-| Admin | Also invite people, change roles (not owners'), change settings and delete projects. |
-| Owner | Everything, including owners, and deleting the workspace. |
+| Viewer | See projects, deployments, logs and metrics; not variables, which hold secrets. |
+| Member | Also read and change variables, deploy, and add services and domains. |
+| Admin | Also invite people, change roles (not owners'), change project settings and add environments. |
+| Owner | Everything: owners, deleting projects, and deleting the workspace. |
 
 To invite someone, an owner or admin enters their email address and a role. The invitation is a
 link, shown to copy and send however you like; when SMTP is set up (Settings → Notifications),
@@ -60,6 +61,13 @@ administer. Nothing the project runs changes: its services, domains, volumes, de
 address in the dashboard stay as they are. Only who can see and change it does. Its audit history
 stays with the workspace it happened in.
 
+## GitHub
+
+The GitHub App and `SERVERA_GITHUB_TOKEN` are the installation's. Each workspace uses the GitHub
+accounts the administrator gave it, in Settings → GitHub → **Workspaces** (one click per account and
+workspace) or when creating it: its members list, build, preview and auto-deploy the private
+repositories of those accounts, and no others. Public repositories work in every workspace.
+
 ## What stays shared
 
 Servers, and the installation's settings (updates, backup destinations, GitHub, Cloudflare,
@@ -68,7 +76,11 @@ installation's **administrator**: the person who set Servera up. Owning a worksp
 anyone the administrator.
 
 Project slugs are unique across the installation, as generated domains are made of them: a second
-project called `api`, in any workspace, gets the slug `api-2`.
+project called `api`, in any workspace, gets the slug `api-2`. Names under the installation's own
+domain are generated; only the administrator picks one by hand.
+
+Only the administrator sees the Servers page. Everyone else sees a server's name and state where
+they pick one (moving a service), and cannot move a service onto a server taken out of placement.
 
 ## From the CLI and agents
 

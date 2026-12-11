@@ -53,6 +53,15 @@ export function NodesPage() {
   const diskUsed = sum((n) => usage(n).diskUsed)
   const workloads = list.reduce((t, n) => t + n.workloads, 0)
 
+  // Servers are the installation's: someone else who follows a link here is told whose they are.
+  if (!isOwner) {
+    return (
+      <div className="mx-auto max-w-[1240px] px-10 pt-16">
+        <EmptyState icon={<Server />} title="Servers" description="The installation's administrator manages its servers. Your projects run on them as before." />
+      </div>
+    )
+  }
+
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-[1240px] px-10 pt-8 pb-24">

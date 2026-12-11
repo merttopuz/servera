@@ -242,25 +242,34 @@ func repoOwner(repo string) (owner, name string, ok bool) {
 	return parts[0], parts[1], true
 }
 
-// tokenForRepo returns a token that can read repo: an installation token of the app on the
-// repository's owner, else the static SERVERA_GITHUB_TOKEN, else "" (public repositories).
-// Repositories that are not on github.com get no token: a GitHub credential must never be
-// sent to another host.
-func (s *Server) tokenForRepo(ctx context.Context, repo string) string {
+// tokenForRepo returns a token that can read repo for a project in workspace: an installation token
+// of the app on the repository's owner, else the static SERVERA_GITHUB_TOKEN, each only if the
+// workspace was given it (ADR 0042), else "" (public repositories). Repositories that are not on
+// github.com get no token: a GitHub credential must never be sent to another host.
+func (s *Server) tokenForRepo(ctx context.Context, workspace uuid.UUID, repo string) string {
 	owner, _, ok := repoOwner(repo)
-	if !ok {
+	if !ok || workspace == uuid.Nil {
 		return ""
 	}
-	if insts, err := s.github.installations(ctx, false); err == nil {
-		for _, in := range insts {
-			if strings.EqualFold(in.Account, owner) {
-				if tok, err := s.github.installationToken(ctx, in.ID); err == nil {
-					return tok
+	grant, err := s.store.GitHubAccess(ctx, workspace)
+	if err != nil {
+		return ""
+	}
+	if grant.account(owner) {
+		if insts, err := s.github.installations(ctx, false); err == nil {
+			for _, in := range insts {
+				if strings.EqualFold(in.Account, owner) {
+					if tok, err := s.github.installationToken(ctx, in.ID); err == nil {
+						return tok
+					}
 				}
 			}
 		}
 	}
-	return s.cfg.GitHubToken
+	if grant.token() {
+		return s.cfg.GitHubToken
+	}
+	return ""
 }
 
 // publicURL is how browsers and GitHub reach this installation.
@@ -302,7 +311,7 @@ func (s *Server) reportStatus(dep Deployment, state, description string) {
 		if !ok {
 			return
 		}
-		tok := s.tokenForRepo(ctx, dep.Config.Source.Repo)
+		tok := s.tokenForRepo(ctx, s.workspaceOfService(ctx, dep.ServiceID), dep.Config.Source.Repo)
 		if tok == "" {
 			return
 		}
@@ -352,7 +361,16 @@ func (s *Server) githubStatus(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	out := map[string]any{"configured": a != nil, "webhooks": s.reachableFromInternet(), "publicUrl": s.publicURL(), "staticToken": s.cfg.GitHubToken != ""}
+	out := map[string]any{"configured": a != nil, "webhooks": s.reachableFromInternet(), "publicUrl": s.publicURL()}
+	// Which accounts and workspaces exist is the installation administrator's to see (ADR 0042).
+	if !s.isInstanceAdmin(r) {
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	out["staticToken"] = s.cfg.GitHubToken != ""
+	if access, err := s.githubAccessList(r.Context()); err == nil {
+		out["workspaces"] = access
+	}
 	if a != nil {
 		out["app"] = map[string]any{"slug": a.Slug, "name": a.Name, "owner": a.Owner, "htmlUrl": a.HTMLURL}
 		out["installUrl"] = "https://github.com/apps/" + a.Slug + "/installations/new"
@@ -526,6 +544,16 @@ func (s *Server) githubRepos(w http.ResponseWriter, r *http.Request) {
 	if s.denyRestricted(w, r) {
 		return
 	}
+	ws, err := s.githubWorkspace(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	grant, err := s.store.GitHubAccess(r.Context(), ws)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	insts, err := s.github.installations(r.Context(), false)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
@@ -540,6 +568,9 @@ func (s *Server) githubRepos(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []repo{}
 	for _, in := range insts {
+		if !grant.account(in.Account) {
+			continue // not given to this workspace
+		}
 		tok, err := s.github.installationToken(r.Context(), in.ID)
 		if err != nil {
 			continue
@@ -586,8 +617,13 @@ func (s *Server) githubBranches(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "repo must be owner/name on GitHub")
 		return
 	}
+	ws, err := s.githubWorkspace(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	auth := ""
-	if tok := s.tokenForRepo(r.Context(), repo); tok != "" {
+	if tok := s.tokenForRepo(r.Context(), ws, repo); tok != "" {
 		auth = "Bearer " + tok
 	}
 	var meta struct {
@@ -717,7 +753,7 @@ func githubLogin(email string) string {
 // commitAuthorLogin asks GitHub whose account a commit's author is (GitHub matches the commit's
 // address to an account, verified or not): "" when it cannot say, quickly, so a deploy never waits
 // on it.
-func (s *Server) commitAuthorLogin(ctx context.Context, repo, commit string) string {
+func (s *Server) commitAuthorLogin(ctx context.Context, workspace uuid.UUID, repo, commit string) string {
 	owner, name, ok := repoOwner(repo)
 	if !ok || !commitSHARe.MatchString(commit) {
 		return ""
@@ -725,7 +761,7 @@ func (s *Server) commitAuthorLogin(ctx context.Context, repo, commit string) str
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	auth := ""
-	if tok := s.tokenForRepo(ctx, repo); tok != "" {
+	if tok := s.tokenForRepo(ctx, workspace, repo); tok != "" {
 		auth = "Bearer " + tok
 	}
 	var res struct {
@@ -746,26 +782,26 @@ func (s *Server) commitAuthorLogin(ctx context.Context, repo, commit string) str
 // fillCommitAuthors names the GitHub account of the running deployments' commits that were made
 // before Servera asked GitHub (deploys by hand), so their avatars show; a few at start-up only.
 func (s *Server) fillCommitAuthors(ctx context.Context) {
-	rows, err := s.store.db.Query(ctx, `SELECT id, source->>'repo', source->>'commit' FROM deployments
+	rows, err := s.store.db.Query(ctx, `SELECT id, service_id, source->>'repo', source->>'commit' FROM deployments
 		WHERE status IN ('active','crashed') AND source->>'repo' <> '' AND source->>'commit' <> ''
 		AND coalesce(source->>'authorLogin','') = '' ORDER BY created_at DESC LIMIT 30`)
 	if err != nil {
 		return
 	}
 	type pending struct {
-		id           uuid.UUID
+		id, service  uuid.UUID
 		repo, commit string
 	}
 	var todo []pending
 	for rows.Next() {
 		var p pending
-		if rows.Scan(&p.id, &p.repo, &p.commit) == nil {
+		if rows.Scan(&p.id, &p.service, &p.repo, &p.commit) == nil {
 			todo = append(todo, p)
 		}
 	}
 	rows.Close()
 	for _, p := range todo {
-		if login := s.commitAuthorLogin(ctx, p.repo, p.commit); login != "" {
+		if login := s.commitAuthorLogin(ctx, s.workspaceOfService(ctx, p.service), p.repo, p.commit); login != "" {
 			_, _ = s.store.db.Exec(ctx, `UPDATE deployments SET source = source || jsonb_build_object('authorLogin', $2::text) WHERE id=$1`, p.id, login)
 		}
 	}

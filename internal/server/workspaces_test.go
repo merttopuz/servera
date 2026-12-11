@@ -5,6 +5,8 @@ import (
 	"image"
 	"image/png"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func pngOf(w, h int) []byte {
@@ -26,6 +28,26 @@ func TestCheckLogo(t *testing.T) {
 	} {
 		if _, err := checkLogo(data); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestOthersBuiltImage(t *testing.T) {
+	own := uuid.MustParse("01a2617f-d163-72e1-b2d5-2cb592687f58")
+	other := "01a2617f-d163-72e1-b2d5-000000000001"
+	dep := "01a2617f-d163-72e1-b2d5-000000000002"
+	for image, want := range map[string]bool{
+		"servera/" + other + ":" + dep:                 true,
+		"docker.io/servera/" + other + ":" + dep:       true,
+		"index.docker.io/servera/" + other + ":" + dep: true,
+		"SERVERA/" + other + ":" + dep:                 true,
+		"servera/" + own.String() + ":" + dep:          false, // its own, a rollback
+		"servera/postgres:18-dev":                      false,
+		"nginx:alpine":                                 false,
+		"ghcr.io/servera/" + other + ":" + dep:         false, // another registry: pulled, not local
+	} {
+		if got := othersBuiltImage(image, own); got != want {
+			t.Errorf("%s: %v, want %v", image, got, want)
 		}
 	}
 }

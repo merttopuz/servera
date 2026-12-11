@@ -33,7 +33,7 @@ cleanup() {
     name=$(api GET "/projects/$p" 2>/dev/null | json 'd["project"]["name"]' 2>/dev/null || true)
     [ -n "$name" ] && api DELETE "/projects/$p" "{\"confirmName\":\"$name\",\"skipFinalBackup\":true}" >/dev/null 2>&1 || true
   done
-  psql -c "DELETE FROM workspaces WHERE id IN (SELECT workspace_id FROM workspace_members m JOIN users u ON u.id=m.user_id WHERE u.email='$OTHER');
+  psql -c "UPDATE workspaces SET deleted_at=now() WHERE deleted_at IS NULL AND (name='Mine' OR id IN (SELECT workspace_id FROM workspace_members m JOIN users u ON u.id=m.user_id WHERE u.email='$OTHER'));
            DELETE FROM users WHERE email='$OTHER';" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
@@ -72,6 +72,24 @@ LOGO=$(api GET /me | json "[w.get('logo','') for w in d['workspaces'] if w['id']
 [ "$(put logo.svg image/svg+xml)" = 422 ] && ok "an SVG is refused" || fail "an SVG was taken"
 [ "$(code "$JAR" DELETE "/workspaces/$W/logo")" = 204 ] && [ "$(api GET /me | json "[w.get('logo','') for w in d['workspaces'] if w['id']=='$W'][0]")" = "" ] && ok "and removed" || fail "the logo was not removed"
 
+step "GitHub accounts given to workspaces"
+if [ "$(api GET /github | json 'bool(d.get("installations"))')" = True ]; then
+  ACCOUNT=$(api GET /github | json 'd["installations"][0]["account"]')
+  WG=$(api POST /workspaces "{\"name\":\"Granted $STAMP\",\"github\":[\"$ACCOUNT\"]}" | json 'd["id"]')
+  WN=$(api POST /workspaces "{\"name\":\"Not granted $STAMP\",\"github\":[]}" | json 'd["id"]')
+  [ "$(api GET "/github/repos?workspace=$WG" | json 'len(d) > 0')" = True ] && ok "a workspace given $ACCOUNT lists its repositories" || fail "a granted workspace lists no repositories"
+  [ "$(api GET "/github/repos?workspace=$WN" | json 'len(d)')" = 0 ] && ok "one not given it lists none" || fail "a workspace without the account lists its repositories"
+  PRIV=$(api GET "/github/repos?workspace=$WG" | json 'next((r["fullName"] for r in d if r["private"]), "")')
+  if [ -n "$PRIV" ]; then
+    [ "$(code "$JAR" GET "/github/branches?repo=$PRIV&workspace=$WN")" = 404 ] && ok "nor reads a private repository's branches" || fail "a workspace without the account read a private repository"
+  fi
+  api PUT "/workspaces/$WN/github" "{\"accounts\":[\"$ACCOUNT\"]}" >/dev/null
+  [ "$(api GET "/github/repos?workspace=$WN" | json 'len(d) > 0')" = True ] && ok "until the administrator gives it" || fail "giving the account did not take"
+  code "$JAR" DELETE "/workspaces/$WG" >/dev/null; code "$JAR" DELETE "/workspaces/$WN" >/dev/null
+else
+  ok "no GitHub App on this stack: skipped"
+fi
+
 step "Project slugs are unique across workspaces"
 R1=$(api POST /projects "{\"name\":\"wst $STAMP\",\"workspaceId\":\"$FIRST\"}"); P1=$(echo "$R1" | json 'd["project"]["id"]'); PROJECTS+=("$P1")
 R2=$(api POST /projects "{\"name\":\"wst $STAMP\",\"workspaceId\":\"$W\"}"); P2=$(echo "$R2" | json 'd["project"]["id"]'); PROJECTS+=("$P2")
@@ -93,7 +111,11 @@ psql -c "INSERT INTO users (id,email,name,password_hash,admin)
          SELECT gen_random_uuid(),'$OTHER','Other',password_hash,false FROM users WHERE lower(email)=lower('$EMAIL');" >/dev/null
 LOGIN=$(printf '{"email":"%s","password":"%s"}' "$OTHER" "$PASSWORD")
 [ "$(code "$JAR2" POST /auth/login "$LOGIN")" = 200 ] || fail "the second user cannot sign in"
-OW=$(req "$JAR2" POST /workspaces '{"name":"Mine"}' | sed '$d' | json 'd["id"]')
+[ "$(code "$JAR2" POST /workspaces '{"name":"Mine"}')" = 403 ] && ok "only the administrator creates workspaces" || fail "a user who is not the administrator created a workspace"
+# The administrator makes one and hands it over: the second user owns it.
+OW=$(api POST /workspaces '{"name":"Mine"}' | json 'd["id"]')
+psql -c "INSERT INTO workspace_members (workspace_id,user_id,role) SELECT '$OW',id,'owner' FROM users WHERE email='$OTHER';
+         DELETE FROM workspace_members WHERE workspace_id='$OW' AND user_id=(SELECT id FROM users WHERE lower(email)=lower('$EMAIL'));" >/dev/null
 [ "$(req "$JAR2" GET /me | sed '$d' | json 'd["user"]["admin"]')" = False ] && ok "the second user owns a workspace and is not the administrator" || fail "the second user became the administrator"
 [ "$(code "$JAR2" POST /nodes '{"name":"nope"}')" = 403 ] && ok "and cannot add a server" || fail "a workspace owner could add a server"
 [ "$(code "$JAR2" GET "/projects/$P1")" = 404 ] && ok "nor see a project of a workspace it is not in" || fail "a project of another workspace was visible"

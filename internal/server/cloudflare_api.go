@@ -132,7 +132,16 @@ func (s *Server) cloudflareDomain(r *http.Request) (cfDomainCtx, error) {
 	if x.d, err = s.store.GetDomain(r.Context(), id); err != nil {
 		return x, err
 	}
-	return s.cloudflareDomainFor(r.Context(), x.d)
+	x, err = s.cloudflareDomainFor(r.Context(), x.d)
+	if err != nil {
+		return x, err
+	}
+	// The administrator holds the Cloudflare token, and still changes DNS only for domains of
+	// projects they administer (ADR 0042).
+	if err := s.authorizeProject(r, x.project, "admin"); err != nil {
+		return x, err
+	}
+	return x, nil
 }
 
 // cloudflareDomainFor loads what setting a custom domain up through Cloudflare needs; the caller

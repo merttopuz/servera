@@ -250,6 +250,12 @@ func (s *Server) moveService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "the target node is offline")
 		return
 	}
+	// A server the administrator took out of placement (drained, maintenance) stays out of it for
+	// everyone else (ADR 0042).
+	if !target.Schedulable && !s.isInstanceAdmin(r) {
+		writeError(w, http.StatusConflict, target.Name+" takes no new services right now; pick another server")
+		return
+	}
 	uid := principal(r.Context()).UserID
 	s.audit(r, &sv.ProjectID, "service.move", "service", &sv.ID, map[string]string{"node": target.Name})
 	if err := s.doMoveService(r.Context(), sv, env.ID, target, &uid); err != nil {

@@ -409,7 +409,7 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 			DeploymentID: dep.ID.String(), RepoURL: repoURL, Branch: cfg.Source.Branch, Commit: dep.Source.Commit,
 			RootDir: cfg.Source.RootDir, Builder: cfg.Build.Builder, DockerfilePath: cfg.Build.DockerfilePath,
 			BuildCommand: cfg.Build.BuildCommand, StartCommand: cfg.Deploy.StartCommand, Env: env, Image: image,
-			GitToken: d.srv.tokenForRepo(ctx, cfg.Source.Repo),
+			GitToken: d.srv.tokenForRepo(ctx, d.srv.workspaceOfService(ctx, dep.ServiceID), cfg.Source.Repo),
 			CacheID:  dep.ServiceID.String(),
 		}
 		var res protocol.BuildResult
@@ -436,7 +436,7 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 		if login == "" {
 			// A deploy by hand, or a commit from an address GitHub does not show: GitHub knows
 			// whose account the commit's address belongs to.
-			login = d.srv.commitAuthorLogin(ctx, cfg.Source.Repo, res.Commit)
+			login = d.srv.commitAuthorLogin(ctx, d.srv.workspaceOfService(ctx, dep.ServiceID), cfg.Source.Repo, res.Commit)
 		}
 		dep.Source = DeploymentSource{Repo: cfg.Source.Repo, Branch: cfg.Source.Branch, Commit: res.Commit, Message: res.Message,
 			AuthorName: res.AuthorName, AuthorLogin: login}
@@ -444,6 +444,12 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 			return
 		}
 	case model.SourceImage:
+		// Whatever wrote the config (the API, an import, servera.ts), another service's build never
+		// runs here (ADR 0042).
+		if othersBuiltImage(cfg.Source.Image, dep.ServiceID) {
+			d.fail(dep, errOthersImage)
+			return
+		}
 		ref, pull := d.imageToRun(ctx, dep, sv, cfg.Source.Image)
 		var insp protocol.InspectImageResult
 		if err := d.srv.hub.RequestOK(ctx, nodeID, protocol.RequestInspectImage, protocol.InspectImageRequest{Image: ref, Pull: pull},

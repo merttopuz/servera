@@ -93,7 +93,7 @@ func (s *Server) checkForNewCommit(ctx context.Context, client *http.Client, in 
 	if err != nil {
 		return
 	}
-	head, err := remoteHead(ctx, client, url, in.Config.Source.Branch, s.tokenForRepo(ctx, in.Config.Source.Repo))
+	head, err := remoteHead(ctx, client, url, in.Config.Source.Branch, s.tokenForRepo(ctx, s.workspaceOfService(ctx, in.ServiceID), in.Config.Source.Repo))
 	if err != nil {
 		s.log.Debug("auto-deploy: cannot read remote", "repo", in.Config.Source.Repo, "err", err)
 		return
@@ -113,7 +113,7 @@ func (s *Server) checkForNewCommit(ctx context.Context, client *http.Client, in 
 			return
 		}
 		repo := in.Config.Source.Repo
-		if files, ok := compareFiles(ctx, client, repo, s.tokenForRepo(ctx, repo), last.Source.Commit, head); ok &&
+		if files, ok := compareFiles(ctx, client, repo, s.tokenForRepo(ctx, s.workspaceOfService(ctx, in.ServiceID), repo), last.Source.Commit, head); ok &&
 			!watchPathsMatch(in.Config.Source.WatchPaths, in.Config.Source.RootDir, files) {
 			skippedHeads.Store(key, head)
 			s.log.Info("auto-deploy: no watched file changed", "service", in.ServiceID, "commit", head[:min(7, len(head))])

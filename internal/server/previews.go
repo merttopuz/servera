@@ -137,8 +137,8 @@ func (pr pullRequest) fork() bool {
 var errNoToken = errors.New("no GitHub token")
 
 // openPullRequests lists a repository's open pull requests.
-func (s *Server) openPullRequests(ctx context.Context, repo string, anonymous bool) ([]pullRequest, error) {
-	tok := s.tokenForRepo(ctx, "https://github.com/"+repo)
+func (s *Server) openPullRequests(ctx context.Context, workspace uuid.UUID, repo string, anonymous bool) ([]pullRequest, error) {
+	tok := s.tokenForRepo(ctx, workspace, "https://github.com/"+repo)
 	if tok == "" && !anonymous {
 		return nil, errNoToken
 	}
@@ -251,7 +251,7 @@ func (s *Server) reconcilePreviews(ctx context.Context, projectID uuid.UUID, ano
 	listed := map[string]bool{} // repositories whose pull requests were read
 	var open []pullRequest
 	for repo, branches := range sources {
-		prs, err := s.openPullRequests(ctx, repo, anonymous)
+		prs, err := s.openPullRequests(ctx, s.workspaceOfProject(ctx, projectID), repo, anonymous)
 		if err != nil {
 			if !errors.Is(err, errNoToken) {
 				s.log.Warn("previews: list pull requests", "repo", repo, "err", err)
@@ -425,7 +425,7 @@ func (s *Server) removePreview(ctx context.Context, p Project, row Preview, why 
 		go s.reconcileBuckets(context.Background())
 	}
 	if row.commentID != nil && *row.commentID > 0 {
-		s.writePreviewComment(ctx, row, "### Servera preview\n\n"+why)
+		s.writePreviewComment(ctx, p.WorkspaceID, row, "### Servera preview\n\n"+why)
 	}
 	_, _ = s.store.db.Exec(ctx, `DELETE FROM previews WHERE id=$1`, row.ID)
 }
@@ -484,7 +484,7 @@ func (s *Server) updatePreviewComment(ctx context.Context, p Project, row *Previ
 	if body == row.commentBody {
 		return
 	}
-	id := s.writePreviewComment(ctx, *row, body)
+	id := s.writePreviewComment(ctx, p.WorkspaceID, *row, body)
 	if id == 0 {
 		return
 	}
@@ -494,8 +494,8 @@ func (s *Server) updatePreviewComment(ctx context.Context, p Project, row *Previ
 
 // writePreviewComment posts or edits the comment; it answers the comment's id, -1 when the app may
 // not comment (it is not asked again), 0 on another error.
-func (s *Server) writePreviewComment(ctx context.Context, row Preview, body string) int64 {
-	tok := s.tokenForRepo(ctx, "https://github.com/"+row.Repo)
+func (s *Server) writePreviewComment(ctx context.Context, workspace uuid.UUID, row Preview, body string) int64 {
+	tok := s.tokenForRepo(ctx, workspace, "https://github.com/"+row.Repo)
 	if tok == "" {
 		return 0
 	}
@@ -618,7 +618,7 @@ func (s *Server) previewsOf(ctx context.Context, projectID uuid.UUID) (previewsO
 			}
 			sort.Strings(out.Repos)
 			for _, repo := range out.Repos {
-				if s.tokenForRepo(ctx, "https://github.com/"+repo) != "" {
+				if s.tokenForRepo(ctx, s.workspaceOfProject(ctx, projectID), "https://github.com/"+repo) != "" {
 					out.GitHub.Token = true
 				}
 			}

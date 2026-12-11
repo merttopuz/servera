@@ -75,13 +75,13 @@ var errCIUnreadable = errors.New("unreadable")
 
 // commitChecks lists a GitHub commit's check runs and commit statuses, leaving out the statuses
 // Servera posts itself (it would wait for its own deployment).
-func (s *Server) commitChecks(ctx context.Context, repo, commit string) ([]ciCheck, error) {
+func (s *Server) commitChecks(ctx context.Context, workspace uuid.UUID, repo, commit string) ([]ciCheck, error) {
 	owner, name, ok := repoOwner(repo)
 	if !ok {
 		return nil, errCIUnreadable
 	}
 	auth := ""
-	if tok := s.tokenForRepo(ctx, repo); tok != "" {
+	if tok := s.tokenForRepo(ctx, workspace, repo); tok != "" {
 		auth = "Bearer " + tok
 	}
 	var runs struct {
@@ -182,7 +182,7 @@ func (s *Server) checkWaitingDeployments(ctx context.Context) {
 	changed := false
 	for _, w := range list {
 		age := time.Since(w.created)
-		checks, err := s.commitChecks(ctx, w.repo, w.commit)
+		checks, err := s.commitChecks(ctx, s.workspaceOfDeployment(ctx, w.id), w.repo, w.commit)
 		var verdict ciVerdict
 		var detail string
 		switch {

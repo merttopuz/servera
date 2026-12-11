@@ -231,7 +231,7 @@ export const api = {
     request<{ project: Project; environment: Environment }>('POST', '/projects', { body: input }),
   moveProject: (id: UUID, workspaceId: UUID) => request<void>('POST', `/projects/${id}/move`, { body: { workspaceId } }),
   // workspaces (ADR 0042)
-  createWorkspace: (name: string) => request<Workspace>('POST', '/workspaces', { body: { name } }),
+  createWorkspace: (name: string, github: string[] = []) => request<Workspace>('POST', '/workspaces', { body: { name, github } }),
   renameWorkspace: (id: UUID, name: string) => request<void>('PATCH', `/workspaces/${id}`, { body: { name } }),
   deleteWorkspace: (id: UUID) => request<void>('DELETE', `/workspaces/${id}`),
   setWorkspaceLogo: (id: UUID, png: Blob) => request<void>('PUT', `/workspaces/${id}/logo`, { blob: png }),
@@ -478,9 +478,11 @@ export const api = {
   githubManifest: (organization?: string, returnTo?: 'welcome' | 'settings') =>
     request<GitHubManifest>('POST', '/github/manifest', { body: { organization: organization ?? '', returnTo } }),
   githubDisconnect: () => request<void>('DELETE', '/github'),
-  githubRepos: () => request<GitHubRepo[]>('GET', '/github/repos'),
-  githubBranches: (repo: string) =>
-    request<{ defaultBranch: string; private: boolean; branches: string[] }>('GET', '/github/branches', { query: { repo } }),
+  // The GitHub accounts a workspace was given (ADR 0042): its repositories, and a repository's branches.
+  githubRepos: (workspace: UUID) => request<GitHubRepo[]>('GET', '/github/repos', { query: { workspace } }),
+  githubBranches: (repo: string, workspace: UUID) =>
+    request<{ defaultBranch: string; private: boolean; branches: string[] }>('GET', '/github/branches', { query: { repo, workspace } }),
+  setWorkspaceGitHub: (id: UUID, accounts: string[]) => request<void>('PUT', `/workspaces/${id}/github`, { body: { accounts } }),
   stacks: () => request<Stack[]>('GET', '/stacks'),
   createStack: (projectId: UUID, key: string) => request<Service[]>('POST', `/projects/${projectId}/stacks/${key}`),
   composePreview: (input: ComposeRequest) => request<ComposePreview>('POST', '/compose/preview', { body: input }),

@@ -54,6 +54,14 @@ func (s *Server) execWS(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	// A shell in a database is a superuser's: writing to it is an admin's, as in the database
+	// browser (ADR 0042).
+	if sv.Kind == "database" {
+		if err := s.authorizeProject(r, sv.ProjectID, "admin"); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
 	q := r.URL.Query()
 	var cmd []string
 	switch q.Get("mode") {

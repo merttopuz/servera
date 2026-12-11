@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
+import { api } from './api'
 import { meQuery } from './queries'
 import type { UUID, Workspace } from './types'
 
@@ -43,4 +44,21 @@ export function useWorkspace(): { current?: Workspace; workspaces: Workspace[] }
   const id = useSyncExternalStore(subscribe, read, () => null)
   const workspaces = me.data?.workspaces ?? []
   return { current: workspaces.find((w) => w.id === id) ?? workspaces[0], workspaces }
+}
+
+/** The repositories of the GitHub accounts the current workspace may use (ADR 0042). */
+export function githubReposQuery(workspace: UUID | undefined) {
+  return queryOptions({
+    queryKey: ['github', 'repos', workspace ?? ''],
+    queryFn: () => api.githubRepos(workspace as UUID),
+    enabled: !!workspace,
+    staleTime: 60_000,
+    retry: false,
+    meta: { silent: true },
+  })
+}
+
+export function useGitHubRepos() {
+  const { current } = useWorkspace()
+  return useQuery(githubReposQuery(current?.id))
 }

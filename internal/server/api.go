@@ -75,6 +75,9 @@ type conflictError struct{ error }
 
 var errForbidden = errors.New("forbidden")
 
+// errOthersImage: an image Servera built for another service (ADR 0042).
+var errOthersImage = errors.New("this image was built by Servera for another service; deploy that service's source instead")
+
 func decode(r *http.Request, v any) error {
 	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<20))
 	dec.DisallowUnknownFields()
@@ -152,6 +155,8 @@ func (s *Server) audit(r *http.Request, projectID *uuid.UUID, action, targetKind
 		if p, err := s.store.GetProject(r.Context(), *projectID); err == nil {
 			ws = &p.WorkspaceID
 		}
+	} else if targetKind == "workspace" && targetID != nil {
+		ws = targetID // a workspace's own events (members, invitations) are its members' (ADR 0043)
 	}
 	p := principal(r.Context())
 	s.store.Audit(r.Context(), ws, &p.UserID, p.Kind, action, targetKind, targetID, data)
@@ -273,6 +278,7 @@ func (s *Server) routes() http.Handler {
 			r.Get("/workspaces/{workspaceID}/logo", s.workspaceLogo)
 			r.Put("/workspaces/{workspaceID}/logo", s.setWorkspaceLogo)
 			r.Delete("/workspaces/{workspaceID}/logo", s.deleteWorkspaceLogo)
+			r.Put("/workspaces/{workspaceID}/github", s.setWorkspaceGitHub)
 			r.Get("/workspaces/{workspaceID}/members", s.listMembers)
 			r.Patch("/workspaces/{workspaceID}/members/{userID}", s.setMemberRole)
 			r.Delete("/workspaces/{workspaceID}/members/{userID}", s.removeMember)
@@ -563,6 +569,23 @@ func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
 		Node
 		Online    bool `json:"online"`
 		Workloads int  `json:"workloads"`
+	}
+	// Addresses, capacity, versions and how busy each server is (with every workspace's workloads)
+	// are the installation administrator's; others see enough to pick a server (ADR 0042).
+	if !s.isInstanceAdmin(r) {
+		type brief struct {
+			ID          uuid.UUID `json:"id"`
+			Name        string    `json:"name"`
+			Status      string    `json:"status"`
+			Online      bool      `json:"online"`
+			Schedulable bool      `json:"schedulable"`
+		}
+		out := make([]brief, 0, len(nodes))
+		for _, n := range nodes {
+			out = append(out, brief{ID: n.ID, Name: n.Name, Status: n.Status, Online: s.hub.Online(n.ID), Schedulable: n.Schedulable})
+		}
+		writeJSON(w, http.StatusOK, out)
+		return
 	}
 	out := make([]nodeOut, 0, len(nodes))
 	for _, n := range nodes {
@@ -1102,6 +1125,10 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
+	if ns.Config.Source.Type == model.SourceImage && othersBuiltImage(ns.Config.Source.Image, uuid.Nil) {
+		writeError(w, http.StatusUnprocessableEntity, errOthersImage.Error())
+		return
+	}
 	if len(ns.Name) > 64 {
 		writeError(w, http.StatusUnprocessableEntity, "name must be at most 64 characters")
 		return
@@ -1280,6 +1307,21 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 	if err := cfg.Validate(); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
+	}
+	if cfg.Source.Type == model.SourceImage && othersBuiltImage(cfg.Source.Image, sv.ID) {
+		writeError(w, http.StatusUnprocessableEntity, errOthersImage.Error())
+		return
+	}
+	// A database's image and start command decide what runs on its data: an admin's change, as its
+	// version and the browser's writes are (ADR 0042).
+	if sv.Kind == "database" {
+		if cur, err := s.store.GetInstance(r.Context(), sv.ID, env.ID); err == nil &&
+			(cur.Config.Source.Image != cfg.Source.Image || cur.Config.Deploy.StartCommand != cfg.Deploy.StartCommand) {
+			if err := s.authorizeProject(r, sv.ProjectID, "admin"); err != nil {
+				s.fail(w, err)
+				return
+			}
+		}
 	}
 	if err := s.store.UpdateInstanceConfig(r.Context(), sv.ID, env.ID, cfg); err != nil {
 		s.fail(w, err)
@@ -1751,6 +1793,13 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) {
 	}
 	if host == s.cfg.PanelDomain {
 		writeError(w, http.StatusConflict, "this hostname is used by the Servera dashboard")
+		return
+	}
+	// Names under the installation's own domain are Servera's to hand out: a member of one workspace
+	// must not take the name another's service will be given, or one that looks official (ADR 0042).
+	// The administrator may still choose one.
+	if kind == "custom" && s.cfg.BaseDomain != "" && strings.HasSuffix(host, "."+s.cfg.BaseDomain) && !s.isInstanceAdmin(r) {
+		writeError(w, http.StatusUnprocessableEntity, "names under "+s.cfg.BaseDomain+" are generated: leave the hostname empty for one, or use a domain of your own")
 		return
 	}
 	if s.cfg.BaseDomain != "" && host == s.storageHost() {

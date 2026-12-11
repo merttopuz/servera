@@ -192,7 +192,8 @@ func (s *Server) serviceMetrics(w http.ResponseWriter, r *http.Request) {
 
 // GET /nodes/{id}/metrics?since=24h
 func (s *Server) nodeMetrics(w http.ResponseWriter, r *http.Request) {
-	if s.denyRestricted(w, r) {
+	if !s.isInstanceAdmin(r) { // a server's load is every workspace's: the administrator's (ADR 0042)
+		s.fail(w, errForbidden)
 		return
 	}
 	id, err := uuidParam(r, "nodeID")

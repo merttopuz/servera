@@ -88,17 +88,27 @@ func (s *Server) streamChanges(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, ": open\n\n")
 	fl.Flush()
 
-	member := map[uuid.UUID]bool{} // workspace → may see it; roles rarely change while a page is open
+	// Workspace → may see it, checked again after a while: someone removed from a workspace stops
+	// getting its events within seconds, without reconnecting (ADR 0043).
+	type seen struct {
+		ok bool
+		at time.Time
+	}
+	member := map[uuid.UUID]seen{}
 	visible := func(c liveChange) bool {
 		if c.workspace == nil {
 			return true // installation-wide: settings and nodes, sent without ids
 		}
-		if ok, known := member[*c.workspace]; known {
-			return ok
+		// A token limited to some projects sees their events, and no other project's.
+		if c.Project != nil && !p.Scope.allowsProject(*c.Project) {
+			return false
+		}
+		if m, known := member[*c.workspace]; known && time.Since(m.at) < 15*time.Second {
+			return m.ok
 		}
 		role, err := s.store.WorkspaceRole(r.Context(), p.UserID, *c.workspace)
-		member[*c.workspace] = err == nil && role != ""
-		return member[*c.workspace]
+		member[*c.workspace] = seen{ok: err == nil && role != "", at: time.Now()}
+		return member[*c.workspace].ok
 	}
 	beat := time.NewTicker(15 * time.Second)
 	defer beat.Stop()

@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/Input'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
+import { cn } from '@/lib/cn'
+import type { GitHubStatus } from '@/lib/types'
 
 const queryKey = ['settings', 'github'] as const
 
@@ -196,6 +198,8 @@ export function GitHubSection() {
         </div>
       )}
 
+      {status.data && <GitHubAccessCard status={status.data} />}
+
       <ConfirmDialog
         open={confirmDisconnect}
         onOpenChange={setConfirmDisconnect}
@@ -207,5 +211,72 @@ export function GitHubSection() {
         onConfirm={() => disconnect.mutate()}
       />
     </section>
+  )
+}
+
+/**
+ * Which workspaces may use which GitHub accounts (ADR 0042): the App's installations and the static
+ * token are the installation's, and a workspace's members reach only the private repositories of the
+ * accounts it was given. A click saves.
+ */
+function GitHubAccessCard({ status }: { status: GitHubStatus }) {
+  const qc = useQueryClient()
+  const accounts = [
+    ...(status.installations ?? []).map((i) => ({ id: i.account.toLowerCase(), label: i.account, org: i.accountType === 'Organization' })),
+    ...(status.staticToken ? [{ id: '@token', label: 'SERVERA_GITHUB_TOKEN', org: false }] : []),
+  ]
+  const save = useMutation({
+    mutationFn: ({ id, list }: { id: string; list: string[] }) => api.setWorkspaceGitHub(id, list),
+    onSuccess: () => qc.invalidateQueries({ queryKey }),
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  if (accounts.length === 0 || !status.workspaces?.length) return null
+  return (
+    <div className="mt-8 flex flex-col gap-3">
+      <div>
+        <h4 className="text-[14px] font-semibold">Workspaces</h4>
+        <p className="mt-0.5 text-[12.5px] text-fg-muted">
+          Members of a workspace list, build and preview the private repositories of the accounts it may use. Public repositories work everywhere.
+        </p>
+      </div>
+      <ul className="divide-y divide-border overflow-hidden rounded-[18px] bg-surface-2/50 shadow-[inset_0_0_0_1px_var(--border)]">
+        {status.workspaces.map((w) => {
+          const all = w.accounts.includes('*')
+          const has = (a: string) => all || w.accounts.includes(a)
+          const toggle = (a: string) => {
+            const current = all ? accounts.map((x) => x.id) : w.accounts
+            const list = current.includes(a) ? current.filter((x) => x !== a) : [...current, a]
+            save.mutate({ id: w.id, list })
+          }
+          return (
+            <li key={w.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+              <span className="min-w-36 flex-1 text-[14px] font-medium">{w.name}</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={`GitHub accounts ${w.name} may use`}>
+                {accounts.map((a) => {
+                  const on = has(a.id)
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={save.isPending}
+                      onClick={() => toggle(a.id)}
+                      className={cn(
+                        'inline-flex h-7 items-center gap-1.5 rounded-full pr-2.5 pl-1 text-[12.5px] transition-colors',
+                        on ? 'bg-fg text-bg' : 'text-fg-muted shadow-[inset_0_0_0_1px_var(--border-strong)] hover:text-fg',
+                        a.id === '@token' && 'pl-2.5 font-mono text-[11.5px]',
+                      )}
+                    >
+                      {a.id !== '@token' && <GitHubAvatar login={a.label} organization={a.org} className="size-5" />}
+                      {a.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }

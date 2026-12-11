@@ -24,8 +24,8 @@ one, that rule would hand servers, backups, updates and every installation setti
    settings (updates, backups' destinations, the GitHub App, Cloudflare, notifications channels,
    feature flags) and upgrades are the administrator's; owning a workspace administers that
    workspace only.
-2. **Workspaces group projects and decide who sees them.** Any signed-in user can create a
-   workspace and is its owner. Its owner or an admin can rename it. Its owner can delete it once it
+2. **Workspaces group projects and decide who sees them.** The installation's administrator
+   creates workspaces (amended below) and owns them; ownership can then be handed to others. Its owner or an admin can rename it. Its owner can delete it once it
    has no projects; a user's last workspace cannot be deleted.
 3. **Servers stay shared.** A workspace does not get its own servers: placement, capacity and the
    mesh are the installation's. Dedicating servers to a workspace can come later on top of this.
@@ -67,3 +67,32 @@ single sign-on builds on), limits per workspace, and servers per workspace.
 - Project names can repeat across workspaces; their slugs get a number when one is taken anywhere
   (`api-2`), as within a workspace before.
 - Members and invitations come next, on the same tables.
+
+## Amendment: isolation between workspaces (2026-12-11)
+
+An audit of every API route for an installation with several workspaces and people found what one
+user had never exposed. Decided and done:
+
+- **Only the administrator creates workspaces.** A workspace runs containers on the installation's
+  servers; letting anyone invited as a viewer make one would hand every invitee compute and the
+  footholds below. The administrator makes a workspace and gives it to people as its owners.
+- **GitHub accounts are given to workspaces.** The GitHub App's installations and
+  `SERVERA_GITHUB_TOKEN` are the installation's; each workspace may use the accounts the
+  administrator gave it (`github_access`; Settings → GitHub → Workspaces, or ticked when a
+  workspace is created). Builds, auto-deploys, previews, commit statuses, CI checks and the repository
+  pickers all use only those. An upgrade gives every existing workspace every account, as before.
+- **A service never runs another service's build.** Images Servera built (`servera/<service>:<deployment>`)
+  exist only on the servers; an image source naming another service's is refused when saved and
+  when deployed, whatever wrote the config.
+- **Names under the installation's domain are generated.** A custom hostname under the base domain is
+  the administrator's to choose; others get generated ones, so no one takes the name another
+  workspace's service will be given. Proving ownership of a custom domain of one's own (a DNS TXT
+  record) is still to come; until then a custom domain is first come, first served.
+- **Servers are the administrator's to see.** Others get a server's name and state, not its address,
+  capacity, versions, load or metrics, and cannot place a service on a server taken out of
+  placement.
+- **A database's shell, image and start command are an admin's**, as its browser's writes and version
+  already were.
+- **Events and invitations.** The live changes stream sends a workspace's events to its members
+  only, rechecks membership every few seconds, and gives project-scoped tokens only their projects'
+  events. Invitations are limited to 30 an hour per person.
