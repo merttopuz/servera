@@ -82,7 +82,7 @@ belong to their owners and only name the app a template deploys.
 
 | Template | Mark |
 | --- | --- |
-| n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost, WordPress, Directus, Vaultwarden | Simple Icons 16.40.0 |
+| n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost, WordPress, Directus, Vaultwarden, Grafana | Simple Icons 16.40.0 |
 | Nextcloud, Mattermost, listmonk, Paperless-ngx, Keycloak, Meilisearch | Simple Icons 16.40.0 |
 | Forgejo | Simple Icons 16.40.0; Forgejo's mark itself is CC-BY-SA-4.0 |
 | Miniflux, Healthchecks | their marks from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/tree/main/svg) (Apache-2.0) |

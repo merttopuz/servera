@@ -45,6 +45,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Open WebUI | Open WebUI (with a volume), Ollama (private, with a volume) | Open WebUI License |
 | Meilisearch | Meilisearch (with a volume) | MIT AND BUSL-1.1 |
 | Memos | Memos (with a volume), Postgres | MIT |
+| Grafana | Grafana (with a volume) | AGPL-3.0 |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -87,6 +88,7 @@ becomes the admin instead, sign up right after deploying.
 | Open WebUI | `admin@localhost` with `WEBUI_ADMIN_PASSWORD`; sign-up stays closed. Pull a model in Admin Panel → Settings → Models. Ollama runs models on the CPU, so small ones suit it. |
 | Meilisearch | No sign-in: every request carries `MEILI_MASTER_KEY` or a key made with it. A new release needs `MEILI_UPGRADE_DB=true` for one start, after a backup. |
 | Memos | The first account made on the sign-up page is the admin. Others can sign up until you turn on "Disallow user registration" in Settings. |
+| Grafana | `admin` with `GF_SECURITY_ADMIN_PASSWORD`. Change it after signing in. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are

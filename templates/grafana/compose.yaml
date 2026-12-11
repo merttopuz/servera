@@ -1,0 +1,24 @@
+# Grafana. A Servera template (templates/README.md); `docker compose up` runs it too.
+x-servera:
+  name: Grafana
+  description: Dashboards and alerts for your metrics, logs and traces, with its data in SQLite.
+  category: Monitoring
+  website: https://grafana.com
+  license: AGPL-3.0
+  icon: { color: "#F46800" }
+
+services:
+  grafana:
+    image: grafana/grafana:13.4
+    x-servera: { name: Grafana }
+    ports: ["3000:3000"]
+    volumes:
+      - data:/var/lib/grafana
+    environment:
+      GF_SERVER_ROOT_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
+      # Served over HTTPS: the session cookie is never sent in the clear.
+      GF_SECURITY_COOKIE_SECURE: "true"
+
+volumes:
+  data:

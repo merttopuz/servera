@@ -15,6 +15,8 @@ How to write an entry:
 
 ### Added
 
+- **Grafana template.** Dashboards for metrics and logs, in one step: Grafana with its
+  data on a volume, its domain from the generated address, and a generated admin password.
 - **Vaultwarden template.** A password manager that works with the Bitwarden apps, in one step:
   Vaultwarden on Postgres, with sign-up closed and accounts invited from its admin page.
 - **NocoDB template.** Spreadsheet views, forms and an API over your tables, in one step: NocoDB on
