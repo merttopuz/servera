@@ -126,10 +126,14 @@ The installer does this automatically when `cosign` is installed.
    release. It installs that release on a fresh VM with its own installer, deploys an app, upgrades
    while requesting the app every 200 ms, checks the data, starts the earlier release on the new
    schema, tests the hand-over to a newer upgrade script, an edge restart, and a rollback.
-3. **Release notes**: rename `## Unreleased` in `CHANGELOG.md` to the version and date, with
+3. **Regression**: `scripts/regression.sh` on the dev stack with node 2 and node 3 runs every
+   end-to-end test the release needs, each in the conditions it was written for (two-server tests
+   with node 3 out of placement, takeover with all three, a pause for the sign-in limit), and prints
+   one summary. The templates run in CI (`templates.yml`, every night and by hand).
+4. **Release notes**: rename `## Unreleased` in `CHANGELOG.md` to the version and date, with
    **Upgrade notes** when anyone has to do something. A final release without its section is
    refused; the section becomes the GitHub release notes and the text in Settings → Updates.
-4. Tag and push:
+5. Tag and push:
 
 ```bash
 git tag -a v0.4.0 -m "Servera v0.4.0" && git push origin v0.4.0
