@@ -12,8 +12,10 @@ import { Input } from '@/components/ui/Input'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
-import { cn } from '@/lib/cn'
+import { githubAccounts } from '@/lib/githubAccounts'
 import type { GitHubStatus } from '@/lib/types'
+import { GitHubAccountMark } from '@/components/GitHubAccounts'
+import { CheckboxMark } from '@/components/ui/Checkbox'
 
 const queryKey = ['settings', 'github'] as const
 
@@ -129,7 +131,7 @@ export function GitHubSection() {
               </div>
               <p className="mt-1 flex items-center gap-1.5 text-[13px] text-fg-muted">
                 Owned by
-                {status.data.app?.owner && <GitHubAvatar login={status.data.app.owner} className="size-[18px]" />}
+                {status.data.app?.owner && <GitHubAvatar login={status.data.app.owner} px={18} />}
                 <span className="font-medium text-fg">{status.data.app?.owner}</span>
               </p>
             </div>
@@ -217,14 +219,11 @@ export function GitHubSection() {
 /**
  * Which workspaces may use which GitHub accounts (ADR 0042): the App's installations and the static
  * token are the installation's, and a workspace's members reach only the private repositories of the
- * accounts it was given. A click saves.
+ * accounts it was given. A table, workspaces down and accounts across; a click saves.
  */
 function GitHubAccessCard({ status }: { status: GitHubStatus }) {
   const qc = useQueryClient()
-  const accounts = [
-    ...(status.installations ?? []).map((i) => ({ id: i.account.toLowerCase(), label: i.account, org: i.accountType === 'Organization' })),
-    ...(status.staticToken ? [{ id: '@token', label: 'SERVERA_GITHUB_TOKEN', org: false }] : []),
-  ]
+  const accounts = githubAccounts(status)
   const save = useMutation({
     mutationFn: ({ id, list }: { id: string; list: string[] }) => api.setWorkspaceGitHub(id, list),
     onSuccess: () => qc.invalidateQueries({ queryKey }),
@@ -232,51 +231,63 @@ function GitHubAccessCard({ status }: { status: GitHubStatus }) {
   })
   if (accounts.length === 0 || !status.workspaces?.length) return null
   return (
-    <div className="mt-8 flex flex-col gap-3">
+    <section className="mt-10 flex flex-col gap-4">
       <div>
-        <h4 className="text-[14px] font-semibold">Workspaces</h4>
-        <p className="mt-0.5 text-[12.5px] text-fg-muted">
-          Members of a workspace list, build and preview the private repositories of the accounts it may use. Public repositories work everywhere.
+        <h3 className="text-[16px] font-semibold tracking-tight">Workspaces</h3>
+        <p className="mt-1 text-[13px] text-fg-muted">
+          Which accounts' private repositories each workspace's members can list, build and preview. Public repositories work in every workspace.
         </p>
       </div>
-      <ul className="divide-y divide-border overflow-hidden rounded-[18px] bg-surface-2/50 shadow-[inset_0_0_0_1px_var(--border)]">
-        {status.workspaces.map((w) => {
-          const all = w.accounts.includes('*')
-          const has = (a: string) => all || w.accounts.includes(a)
-          const toggle = (a: string) => {
-            const current = all ? accounts.map((x) => x.id) : w.accounts
-            const list = current.includes(a) ? current.filter((x) => x !== a) : [...current, a]
-            save.mutate({ id: w.id, list })
-          }
-          return (
-            <li key={w.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-              <span className="min-w-36 flex-1 text-[14px] font-medium">{w.name}</span>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={`GitHub accounts ${w.name} may use`}>
-                {accounts.map((a) => {
-                  const on = has(a.id)
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      aria-pressed={on}
-                      disabled={save.isPending}
-                      onClick={() => toggle(a.id)}
-                      className={cn(
-                        'inline-flex h-7 items-center gap-1.5 rounded-full pr-2.5 pl-1 text-[12.5px] transition-colors',
-                        on ? 'bg-fg text-bg' : 'text-fg-muted shadow-[inset_0_0_0_1px_var(--border-strong)] hover:text-fg',
-                        a.id === '@token' && 'pl-2.5 font-mono text-[11.5px]',
-                      )}
-                    >
-                      {a.id !== '@token' && <GitHubAvatar login={a.label} organization={a.org} className="size-5" />}
-                      {a.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
+      <div className="overflow-x-auto rounded-[18px] bg-surface-2/50 shadow-[inset_0_0_0_1px_var(--border)]">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-border">
+              <th className="px-4 py-3 text-[12px] font-medium text-fg-subtle">Workspace</th>
+              {accounts.map((a) => (
+                <th key={a.id} className="px-4 py-3">
+                  <span className="flex items-center gap-2 text-[13px] font-medium text-fg">
+                    <GitHubAccountMark account={a} px={22} />
+                    <span className="truncate">{a.label}</span>
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {status.workspaces.map((w) => {
+              const all = w.accounts.includes('*')
+              const has = (id: string) => all || w.accounts.includes(id)
+              const toggle = (id: string) => {
+                const current = all ? accounts.map((x) => x.id) : w.accounts
+                save.mutate({ id: w.id, list: current.includes(id) ? current.filter((x) => x !== id) : [...current, id] })
+              }
+              return (
+                <tr key={w.id}>
+                  <td className="px-4 py-3 text-[14px] font-medium">{w.name}</td>
+                  {accounts.map((a) => {
+                    const on = has(a.id)
+                    return (
+                      <td key={a.id} className="px-4 py-2">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          aria-label={`${w.name} may use ${a.label}`}
+                          disabled={save.isPending}
+                          onClick={() => toggle(a.id)}
+                          className="flex size-9 items-center justify-center rounded-[9px] transition-colors hover:bg-surface-3"
+                        >
+                          <CheckboxMark checked={on} />
+                        </button>
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   )
 }

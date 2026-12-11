@@ -15,7 +15,7 @@
 # Usage: scripts/regression.sh [TEST...]      (default: all, in this order)
 #        LOGS=dir scripts/regression.sh       (logs, one per test; default: a new temporary folder)
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 LOGS=${LOGS:-$(mktemp -d)}
 mkdir -p "$LOGS"

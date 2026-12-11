@@ -227,6 +227,7 @@ function GlobalSearch({
   const projects = useProjects()
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
+  const scrollable = useListScroll()
   const go = (fn: () => void) => {
     onOpenChange(false)
     fn()
@@ -251,7 +252,7 @@ function GlobalSearch({
               />
               <Kbd>Esc</Kbd>
             </div>
-            <Command.List className="max-h-[min(60vh,460px)] overflow-y-auto p-1.5">
+            <Command.List ref={scrollable} className="max-h-[min(60vh,460px)] overflow-y-auto overscroll-contain p-1.5">
               <Command.Empty className="px-3 py-8 text-center text-[13px] text-fg-muted">No results.</Command.Empty>
               <SearchGroup heading="Projects">
                 {all.map((p) => (
@@ -321,6 +322,26 @@ function GlobalSearch({
       </RD.Portal>
     </RD.Root>
   )
+}
+
+/**
+ * The dialog's scroll lock cancels wheel and touch scrolling it does not trace to the dialog, and
+ * over the projects page it cancelled the list's own: the list keeps its scroll events to itself
+ * (the page behind stays still, as overscroll-contain keeps it).
+ */
+function useListScroll() {
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!el) return
+    const keep = (e: Event) => e.stopPropagation()
+    el.addEventListener('wheel', keep, { passive: true })
+    el.addEventListener('touchmove', keep, { passive: true })
+    return () => {
+      el.removeEventListener('wheel', keep)
+      el.removeEventListener('touchmove', keep)
+    }
+  }, [el])
+  return setEl
 }
 
 function SearchGroup({ heading, children }: { heading: string; children: ReactNode }) {

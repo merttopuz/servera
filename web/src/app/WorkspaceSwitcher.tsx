@@ -4,11 +4,12 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, ChevronsUpDown, Plus, Settings2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { GitHubAvatar } from '@/components/GitHubAvatar'
+import { GitHubAccountChecklist } from '@/components/GitHubAccounts'
 import { Button } from '@/components/ui/Button'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
 import { api, errorMessage } from '@/lib/api'
+import { githubAccounts } from '@/lib/githubAccounts'
 import { cn } from '@/lib/cn'
 import { keys, useIsAdmin, useProjects } from '@/lib/queries'
 import type { Workspace } from '@/lib/types'
@@ -127,10 +128,7 @@ export function WorkspaceSwitcher() {
  */
 function NewWorkspaceForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (ws: Workspace) => Promise<void> }) {
   const github = useQuery({ queryKey: ['settings', 'github'], queryFn: api.github, staleTime: 30_000 })
-  const accounts = [
-    ...(github.data?.installations ?? []).map((i) => ({ id: i.account.toLowerCase(), label: i.account, org: i.accountType === 'Organization' })),
-    ...(github.data?.staticToken ? [{ id: '@token', label: 'SERVERA_GITHUB_TOKEN', org: false }] : []),
-  ]
+  const accounts = githubAccounts(github.data)
   const [name, setName] = useState('')
   const [off, setOff] = useState<string[]>([])
   const create = useMutation({
@@ -152,32 +150,19 @@ function NewWorkspaceForm({ onCancel, onCreated }: { onCancel: () => void; onCre
         <Input id="workspace-name" autoFocus value={name} maxLength={60} placeholder="Side projects" onChange={(e) => setName(e.target.value)} />
       </Field>
       {accounts.length > 0 && (
-        <Field
-          label="GitHub"
-          hint="Its members can deploy the private repositories of the accounts ticked here. Change it later in Settings → GitHub."
-        >
-          <div className="flex flex-wrap gap-1.5">
-            {accounts.map((a) => {
-              const on = !off.includes(a.id)
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setOff(on ? [...off, a.id] : off.filter((x) => x !== a.id))}
-                  className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-full pr-2.5 pl-1 text-[12.5px] transition-colors',
-                    on ? 'bg-fg text-bg' : 'text-fg-muted shadow-[inset_0_0_0_1px_var(--border-strong)] hover:text-fg',
-                    a.id === '@token' && 'pl-2.5 font-mono text-[11.5px]',
-                  )}
-                >
-                  {a.id !== '@token' && <GitHubAvatar login={a.label} organization={a.org} className="size-5" />}
-                  {a.label}
-                </button>
-              )
-            })}
+        <div className="flex flex-col gap-2.5">
+          <div>
+            <p className="text-[13px] font-medium">GitHub accounts</p>
+            <p className="mt-0.5 text-[12.5px] text-fg-muted">
+              Members of this workspace can deploy the private repositories of the ticked accounts. Change it later in Settings → GitHub.
+            </p>
           </div>
-        </Field>
+          <GitHubAccountChecklist
+            accounts={accounts}
+            isOn={(id) => !off.includes(id)}
+            onToggle={(id) => setOff(off.includes(id) ? off.filter((x) => x !== id) : [...off, id])}
+          />
+        </div>
       )}
       <DialogFooter>
         <Button variant="ghost" onClick={onCancel}>

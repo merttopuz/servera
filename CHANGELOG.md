@@ -13,6 +13,14 @@ How to write an entry:
 
 ## Unreleased
 
+### Fixed
+
+- **The search (⌘K) scrolls again** over the projects page: the dialog's scroll lock cancelled the
+  list's own wheel and touch scrolling.
+- **Choosing a workspace's GitHub accounts reads as a choice.** The New Workspace dialog lists the
+  accounts as checkboxes with their kind and reach, Settings → GitHub shows workspaces against
+  accounts as a table, and an avatar no longer outgrows its row.
+
 ## v0.1.0-rc.11 (2026-12-11)
 
 ### Added
