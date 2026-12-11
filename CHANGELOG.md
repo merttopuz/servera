@@ -26,6 +26,12 @@ How to write an entry:
   its full desired state every 15 seconds; it now sends it when something differs, and to several
   servers at once, so one slow server no longer holds the others' updates back.
 
+### Fixed
+
+- **Settings no longer shifts sideways between panes.** A pane taller than the window (Backups,
+  Account) showed a scrollbar the short ones did not, which narrowed the page and moved it a few
+  pixels; the scrollbar's space is now kept on every pane.
+
 ## v0.1.0-rc.10 (2026-12-11)
 
 ### Added
