@@ -15,6 +15,8 @@ How to write an entry:
 
 ### Added
 
+- **WordPress template.** Websites and blogs with themes and plugins, in one step: WordPress with
+  its files on a volume, and MySQL 8.4.
 - **Databases reached from outside are encrypted.** A database's TCP proxy now speaks TLS the way
   each database starts it (Postgres, MySQL, MariaDB, Redis and MongoDB), with a certificate for the
   proxy's host name that clients can verify: Let's Encrypt's, also for a server addressed by its IP.

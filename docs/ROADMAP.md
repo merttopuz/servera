@@ -89,11 +89,11 @@ lists what is done (✅) and what remains.
 - ✅ Starting a project from one palette: a GitHub repository (the GitHub App's, or a pasted URL), a
   database, a template, a Docker image, a bucket, an import from Railway or an empty project
   ([guide](guides/new-project.md))
-- ✅ Templates: n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost, Directus and GlitchTip with the
-  databases they need, wired by references ([ADR 0030](adr/0030-stacks.md)); ✅ each a Compose file
-  in `templates/`, tested on every change ([ADR 0040](adr/0040-templates-as-compose-files.md));
-  ✅ from the CLI (`servera add -t`) and the MCP tools; ○ a larger catalog (~40 apps people ask for);
-  ○ save a project as a template
+- ✅ Templates: n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost, WordPress, Directus and GlitchTip
+  with the databases they need, wired by references ([ADR 0030](adr/0030-stacks.md)); ✅ each a
+  Compose file in `templates/`, tested on every change
+  ([ADR 0040](adr/0040-templates-as-compose-files.md)); ✅ from the CLI (`servera add -t`) and the
+  MCP tools; ○ a larger catalog (~40 apps people ask for); ○ save a project as a template
 - ✅ Pull request previews: an environment per open pull request of the same repository, empty
   databases with new passwords, its own domains, deleted on close; webhook and polling, a limit,
   commit statuses and a pull request comment ([ADR 0041](adr/0041-pull-request-previews.md),

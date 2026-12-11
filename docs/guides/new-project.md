@@ -29,6 +29,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Metabase | Metabase, Postgres | AGPL-3.0 |
 | Gitea | Gitea (with a volume), Postgres | MIT |
 | Ghost | Ghost (with a volume), MySQL 8.4 | MIT |
+| WordPress | WordPress (with a volume), MySQL 8.4 | GPL-2.0 |
 | Directus | Directus (with a volume), Postgres | BSL-1.1 |
 | GlitchTip | GlitchTip (with a volume), Postgres, Redis | MIT |
 
@@ -38,7 +39,10 @@ Each app gets a generated domain, its database's connection through references
 account is the one you sign up with; sign-up closes after it (`ENABLE_USER_REGISTRATION`), and
 its emails go to its log until you set `EMAIL_URL` to an SMTP server. Its Postgres starts with
 `-c max_locks_per_transaction=512`, which GlitchTip's migrations need; the option stays in the
-database's start command (Settings → Deploy), where it can be changed. The same templates are
+database's start command (Settings → Deploy), where it can be changed. WordPress's installer
+belongs to whoever opens the domain first, so finish it right after deploying. Its files live on
+the volume, which the image fills only while it is empty: from then on WordPress, its themes and
+its plugins update from its own dashboard, not through image updates. The same templates are
 in a project's **Add** palette, `servera add -t <key>` (`servera add -t list` lists them) and the
 `deploy-template` MCP tool. They are ordinary services afterwards: change anything.
 

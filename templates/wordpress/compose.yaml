@@ -1,0 +1,36 @@
+# WordPress with its MySQL 8.4. A Servera template (templates/README.md); `docker compose up` runs it
+# too. The installer belongs to whoever opens the domain first: finish it right after deploying.
+x-servera:
+  name: WordPress
+  description: Websites and blogs with themes and plugins, on MySQL 8.4.
+  category: Publishing
+  website: https://wordpress.org
+  license: GPL-2.0
+  icon: { color: "#21759b" }
+
+services:
+  wordpress:
+    image: wordpress:7
+    x-servera: { name: WordPress }
+    ports: ["80:80"]
+    environment:
+      WORDPRESS_DB_HOST: mysql:3306
+      WORDPRESS_DB_USER: root
+      WORDPRESS_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - html:/var/www/html
+    depends_on: [mysql]
+
+  mysql:
+    image: mysql:8.4
+    x-servera: { name: MySQL }
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: wordpress
+    volumes:
+      - mysql:/var/lib/mysql
+
+volumes:
+  html:
+  mysql:
