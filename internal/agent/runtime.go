@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -407,7 +408,7 @@ func (r *Runtime) createWorkload(ctx context.Context, w protocol.Workload) error
 			Type:   "json-file",
 			Config: map[string]string{"max-size": "20m", "max-file": "5"},
 		},
-		Init: boolPtr(true),
+		Init: boolPtr(!r.imageIsInit(ctx, w)),
 		// Hardening defaults: no new privileges, no raw sockets (packet spoofing and sniffing on
 		// the environment network), and a process limit so a fork bomb cannot exhaust the node.
 		SecurityOpt: []string{"no-new-privileges:true"},
@@ -514,6 +515,20 @@ func restartPolicy(policy string, maxRetries int) container.RestartPolicy {
 
 func boolPtr(b bool) *bool { return &b }
 
+// imageIsInit reports whether the image's own entrypoint is an init that must run as PID 1:
+// s6-overlay's /init (Paperless-ngx, the linuxserver.io images) refuses to start under Docker's
+// init. Every other workload gets Docker's init, which reaps zombies and forwards signals.
+func (r *Runtime) imageIsInit(ctx context.Context, w protocol.Workload) bool {
+	if len(w.Command) > 0 {
+		return false // the start command replaces the entrypoint
+	}
+	insp, err := r.docker.ImageInspect(ctx, w.Image)
+	if err != nil || insp.Config == nil || len(insp.Config.Entrypoint) == 0 {
+		return false
+	}
+	return insp.Config.Entrypoint[0] == "/init"
+}
+
 // ensureImage pulls an image unless it is already present. Images built by Servera are
 // always present locally (they are loaded right after the build).
 func (r *Runtime) ensureImage(ctx context.Context, ref string) error {
@@ -526,10 +541,23 @@ func (r *Runtime) ensureImage(ctx context.Context, ref string) error {
 	}
 	r.log.Info("pulling image", "image", ref)
 	resp, err := r.docker.ImagePull(ctx, ref, client.ImagePullOptions{})
-	if err != nil {
-		return fmt.Errorf("pull %s: %w", ref, err)
+	if err == nil {
+		err = resp.Wait(ctx)
 	}
-	return resp.Wait(ctx)
+	if err != nil {
+		return pullError(ref, err)
+	}
+	return nil
+}
+
+// pullError explains a failed pull. A registry without a build for this node's processor answers
+// with a platform string ("no matching manifest for linux/arm64/v8"); say it in words, with what to do.
+func pullError(ref string, err error) error {
+	if strings.Contains(err.Error(), "no matching manifest") {
+		return fmt.Errorf("%s has no build for this server's processor (%s): run it on a server with one it has, "+
+			"or pick a tag or image built for %s", ref, goruntime.GOARCH, goruntime.GOARCH)
+	}
+	return fmt.Errorf("pull %s: %w", ref, err)
 }
 
 // localOnly reports whether ref names one of Servera's own images: an app's build

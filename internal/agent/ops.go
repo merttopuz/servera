@@ -758,7 +758,7 @@ func (r *Runtime) InspectImage(ctx context.Context, ref string, pull bool, logf 
 			// An image that is in no registry (built here, or loaded from an offline bundle) runs
 			// as the node has it.
 			if _, ierr := r.docker.ImageInspect(ctx, ref); ierr != nil || ctx.Err() != nil {
-				return nil, fmt.Errorf("pull %s: %w", ref, err)
+				return nil, pullError(ref, err)
 			}
 			logf("system", fmt.Sprintf("Could not pull %s (%v); using the image this server has", ref, err))
 		}
