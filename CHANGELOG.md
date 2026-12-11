@@ -15,6 +15,8 @@ How to write an entry:
 
 ### Added
 
+- **Flowise template.** Build AI agents and LLM workflows visually, in one step: Flowise on
+  Postgres, where the first account is the owner.
 - **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
   access token, their repositories show in the repository picker, private ones build, every push
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the

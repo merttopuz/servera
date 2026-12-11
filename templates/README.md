@@ -89,6 +89,7 @@ belong to their owners and only name the app a template deploys.
 | Open WebUI | its mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/open-webui.svg) (Apache-2.0), drawn as one shape so it shows as a one-colour mark |
 | Memos | Memos' small mark, from [usememos/memos](https://github.com/usememos/memos/blob/main/web/public/logo-small.svg) (MIT) |
 | NocoDB | NocoDB's mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/nocodb.svg) (Apache-2.0) |
+| Flowise | its mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/flowise.svg) (Apache-2.0) |
 | GlitchTip | the "G" of GlitchTip's logo, from [glitchtip-frontend](https://gitlab.com/glitchtip/glitchtip-frontend/-/blob/master/src/assets/images/glitchtip-logo-v1.svg) (MIT) |
 
 ## Adding a template

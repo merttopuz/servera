@@ -1,0 +1,51 @@
+# Flowise with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it too.
+# The first account made on the Setup Account page is the owner: make yours right after deploying.
+x-servera:
+  name: Flowise
+  description: Build AI agents and LLM workflows visually, on Postgres.
+  category: AI
+  website: https://flowiseai.com
+  license: Apache-2.0
+  icon: { full: true }
+
+services:
+  flowise:
+    image: flowiseai/flowise:3.1.4
+    x-servera: { name: Flowise }
+    ports: ["3000:3000"]
+    environment:
+      PORT: "3000"
+      HOME: /home/node
+      APP_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      DATABASE_TYPE: postgres
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: flowise
+      DATABASE_USER: flowise
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      FLOWISE_SECRETKEY_OVERWRITE: ${FLOWISE_SECRETKEY_OVERWRITE}
+      JWT_AUTH_TOKEN_SECRET: ${JWT_AUTH_TOKEN_SECRET}
+      JWT_REFRESH_TOKEN_SECRET: ${JWT_REFRESH_TOKEN_SECRET}
+      EXPRESS_SESSION_SECRET: ${EXPRESS_SESSION_SECRET}
+      TOKEN_HASH_SECRET: ${TOKEN_HASH_SECRET}
+      DISABLE_FLOWISE_TELEMETRY: "true"
+    # On /home/node rather than /home/node/.flowise: since 3.1.4 the image runs as node but does not
+    # create .flowise, so a volume there would be root-owned and not writable. Move it back once
+    # upstream creates the directory: https://github.com/FlowiseAI/Flowise/issues/6691
+    volumes:
+      - data:/home/node
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: flowise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: flowise
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  data:
+  postgres:
