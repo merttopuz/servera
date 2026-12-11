@@ -455,6 +455,10 @@ export interface TCPProxy {
   publicPort: number
   domain: string
   createdAt: ISODate
+  /** Clients that do not negotiate TLS are refused (ADR 0037). */
+  requireTls: boolean
+  /** The database protocol the proxy speaks TLS for; empty for raw TCP. */
+  protocol: '' | 'postgres' | 'mysql' | 'redis' | 'mongo'
 }
 
 export interface Domain {

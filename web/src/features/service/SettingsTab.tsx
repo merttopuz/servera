@@ -25,6 +25,8 @@ import {
   ShieldCheck,
   Zap,
   Database as DatabaseIcon,
+  LockKeyhole,
+  LockKeyholeOpen,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -34,7 +36,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { IconButton } from '@/components/ui/IconButton'
-import { Input, Select } from '@/components/ui/Input'
+import { Input, Select, Switch } from '@/components/ui/Input'
 import { Kbd } from '@/components/ui/Kbd'
 import { Skeleton, SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
@@ -819,6 +821,11 @@ function TCPProxies({ ctx }: { ctx: ServicePanelContext }) {
       refresh()
     },
   })
+  const requireTLS = useMutation({
+    mutationFn: (v: { id: string; on: boolean }) => api.updateTCPProxy(v.id, { requireTls: v.on }),
+    onSuccess: refresh,
+    onError: (e) => toast.error(errorMessage(e)),
+  })
   const proxy = proxies.data?.[0]
   return (
     <>
@@ -832,6 +839,31 @@ function TCPProxies({ ctx }: { ctx: ServicePanelContext }) {
         ) : proxy ? (
           <div className="overflow-hidden rounded-[14px] bg-surface-2/60">
             <EndpointRow address={`${proxy.domain}:${proxy.publicPort}`} port={proxy.applicationPort} onRemove={() => setConfirmOff(true)} />
+            {proxy.protocol && (
+              <div className="flex items-center gap-3.5 border-t border-border py-3 pr-4 pl-4">
+                {proxy.requireTls ? (
+                  <LockKeyhole className="size-[18px] shrink-0 text-fg-muted" aria-hidden />
+                ) : (
+                  <LockKeyholeOpen className="size-[18px] shrink-0 text-warning" aria-hidden />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p id="require-tls-label" className="text-[14px]">
+                    Require TLS
+                  </p>
+                  <p className="text-xs text-fg-muted">
+                    {proxy.requireTls
+                      ? `Every connection is encrypted, with a certificate for ${proxy.domain} that clients can verify.`
+                      : 'Unencrypted connections are let in too: their password and data cross the internet in plain text.'}
+                  </p>
+                </div>
+                <Switch
+                  label="Require TLS"
+                  checked={proxy.requireTls}
+                  disabled={requireTLS.isPending}
+                  onChange={(on) => requireTLS.mutate({ id: proxy.id, on })}
+                />
+              </div>
+            )}
           </div>
         ) : (
           <div>

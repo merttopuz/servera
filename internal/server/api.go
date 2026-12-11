@@ -374,6 +374,7 @@ func (s *Server) routes() http.Handler {
 			r.Get("/services/{serviceID}/http-metrics", s.httpMetrics)
 			r.Get("/services/{serviceID}/tcp-proxies", s.listTCPProxies)
 			r.Post("/services/{serviceID}/tcp-proxies", s.createTCPProxy)
+			r.Patch("/tcp-proxies/{proxyID}", s.updateTCPProxy)
 			r.Delete("/tcp-proxies/{proxyID}", s.deleteTCPProxy)
 			r.Post("/backups/{backupID}/restore", s.restore)
 		})

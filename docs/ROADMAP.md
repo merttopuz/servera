@@ -104,7 +104,9 @@ lists what is done (✅) and what remains.
   [ADR 0012](adr/0012-cli-and-mcp.md))
 - ✅ An Agents page with a set-up prompt for AI agents, a CLI installer served by every installation,
   and `mcp install` for Claude Code, Cursor, VS Code, Codex, Gemini CLI and Windsurf ([guide](guides/agents.md))
-- ✅ TCP proxies with Railway's variables and `*_PUBLIC_URL` connection strings ([guide](guides/tcp-proxy.md))
+- ✅ TCP proxies with Railway's variables and `*_PUBLIC_URL` connection strings ([guide](guides/tcp-proxy.md));
+  ✅ TLS for databases, with a certificate clients can verify and Require TLS
+  ([ADR 0037](adr/0037-tls-for-tcp-proxies.md))
 - ✅ HTTP logs with request IDs, request/error-rate/latency metrics ([guide](guides/http-logs.md))
 - ✅ Webhooks (Slack, Discord, signed JSON) for deploy, crash, OOM, backup and monitor events, with
   names, custom headers and per-environment scope, and metric monitors ([alerts guide](guides/alerts.md))

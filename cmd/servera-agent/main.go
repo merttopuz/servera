@@ -71,10 +71,15 @@ func subcommand(ctx context.Context, log *slog.Logger, name string, args []strin
 		fmt.Println("servera-agent", version)
 		return nil
 	case "proxy":
-		listen := fs.String("listen", "", "address to listen on")
-		target := fs.String("target", "", "ip:port to forward to")
+		var o agent.ProxyOptions
+		fs.StringVar(&o.Listen, "listen", "", "address to listen on")
+		fs.StringVar(&o.Target, "target", "", "ip:port to forward to")
+		fs.StringVar(&o.Protocol, "protocol", "", "database protocol on the target: postgres, mysql, redis or mongo")
+		fs.StringVar(&o.TLSDir, "tls-dir", "", "directory with <host>.crt and <host>.key")
+		fs.StringVar(&o.TLSHost, "tls-host", "", "host name of the certificate to present")
+		fs.BoolVar(&o.RequireTLS, "require-tls", false, "refuse clients that do not negotiate TLS")
 		_ = fs.Parse(args)
-		return agent.RunProxy(ctx, *listen, *target, log)
+		return agent.RunProxy(ctx, o, log)
 	case "mesh-apply":
 		return agent.MeshApply(os.Stdin)
 	case "voter-relay":

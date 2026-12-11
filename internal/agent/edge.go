@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -58,9 +59,14 @@ func NewEdge(adminURL, acmeEmail, askURL string) *Edge {
 	return e
 }
 
-// Apply loads the routes into Caddy if they changed since the last successful load.
-func (e *Edge) Apply(ctx context.Context, routes []protocol.Route) error {
-	cfg := e.render(routes)
+// CertHost is a name the edge keeps a certificate for without serving HTTP on it: a TCP
+// proxy's host (ADR 0037). TLS is acme or internal.
+type CertHost struct{ Host, TLS string }
+
+// Apply loads the routes into Caddy if they changed since the last successful load, with
+// certificates kept for certs as well.
+func (e *Edge) Apply(ctx context.Context, routes []protocol.Route, certs ...CertHost) error {
+	cfg := e.render(routes, certs...)
 	body, err := json.Marshal(cfg)
 	if err != nil {
 		return err
@@ -112,7 +118,7 @@ func sortRoutes(routes []protocol.Route) {
 	})
 }
 
-func (e *Edge) render(routes []protocol.Route) obj {
+func (e *Edge) render(routes []protocol.Route, certs ...CertHost) obj {
 	sorted := append([]protocol.Route(nil), routes...)
 	sortRoutes(sorted)
 
@@ -197,10 +203,37 @@ func (e *Edge) render(routes []protocol.Route) obj {
 	if len(internalHosts) > 0 {
 		policies = append(policies, obj{"subjects": internalHosts, "issuers": []obj{{"module": "internal"}}})
 	}
+	// TCP proxy hosts: requested up front, since no HTTP request ever asks for them. Let's
+	// Encrypt issues an IP address only a six-day certificate (the shortlived profile).
+	var automate []string
+	routed := map[string]bool{}
+	for _, h := range append(acmeHosts, internalHosts...) {
+		routed[h] = true
+	}
+	for _, c := range certs {
+		if c.Host == "" || routed[c.Host] || slices.Contains(automate, c.Host) {
+			continue
+		}
+		automate = append(automate, c.Host)
+		issuer := obj{"module": "internal"}
+		if c.TLS == "acme" {
+			issuer = obj{"module": "acme"}
+			if e.ACMEEmail != "" {
+				issuer["email"] = e.ACMEEmail
+			}
+			if net.ParseIP(c.Host) != nil {
+				issuer["profile"] = "shortlived"
+			}
+		}
+		policies = append(policies, obj{"subjects": []string{c.Host}, "issuers": []obj{issuer}})
+	}
 	if len(policies) > 0 {
 		tlsApp := obj{"automation": obj{"policies": policies}}
 		if e.AskURL != "" {
 			tlsApp["automation"].(obj)["on_demand"] = obj{"permission": obj{"module": "http", "endpoint": e.AskURL}}
+		}
+		if len(automate) > 0 {
+			tlsApp["certificates"] = obj{"automate": automate}
 		}
 		apps["tls"] = tlsApp
 	}

@@ -365,6 +365,19 @@ type tcpProxy struct {
 	ApplicationPort int    `json:"applicationPort"`
 	PublicPort      int    `json:"publicPort"`
 	Domain          string `json:"domain"`
+	RequireTLS      bool   `json:"requireTls"`
+	Protocol        string `json:"protocol"`
+}
+
+// tlsLabel says how a proxy treats TLS.
+func (p tcpProxy) tlsLabel() string {
+	switch {
+	case p.Protocol == "":
+		return "raw TCP"
+	case p.RequireTLS:
+		return "required"
+	}
+	return "optional"
 }
 
 func tcpProxyCmd() *cobra.Command {
@@ -388,9 +401,9 @@ func tcpProxyCmd() *cobra.Command {
 			fmt.Println("No TCP proxies. Create one with: servera tcp-proxy create --port <application port>")
 			return nil
 		}
-		rows := [][]string{{dim("PUBLIC ADDRESS"), dim("→ PORT"), dim("ID")}}
+		rows := [][]string{{dim("PUBLIC ADDRESS"), dim("→ PORT"), dim("TLS"), dim("ID")}}
 		for _, p := range ps {
-			rows = append(rows, []string{fmt.Sprintf("%s:%d", p.Domain, p.PublicPort), fmt.Sprint(p.ApplicationPort), p.ID})
+			rows = append(rows, []string{fmt.Sprintf("%s:%d", p.Domain, p.PublicPort), fmt.Sprint(p.ApplicationPort), p.tlsLabel(), p.ID})
 		}
 		table(rows)
 		return nil
@@ -433,10 +446,40 @@ func tcpProxyCmd() *cobra.Command {
 			return errors.New("TCP proxy not found (pass its public port or ID)")
 		}}
 	del.Flags().BoolVarP(&yes, "yes", "y", false, "Skip confirmation")
-	for _, sc := range []*cobra.Command{list, create, del} {
+	var requireTLS bool
+	update := &cobra.Command{Use: "update [PUBLIC_PORT|ID] --require-tls=true|false", Short: "Require TLS on a database's TCP proxy, or let plaintext clients in", Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !cmd.Flags().Changed("require-tls") {
+				return errors.New("pass --require-tls=true or --require-tls=false")
+			}
+			tg, err := resolve(cmd.Context(), t, true)
+			if err != nil {
+				return err
+			}
+			var ps []tcpProxy
+			if err := tg.client.Do(cmd.Context(), http.MethodGet, "/services/"+tg.service.Service.ID+"/tcp-proxies"+tg.envQ(), nil, &ps); err != nil {
+				return err
+			}
+			for _, p := range ps {
+				if len(args) == 0 && len(ps) == 1 || len(args) == 1 && (args[0] == p.ID || args[0] == fmt.Sprint(p.PublicPort)) {
+					var out tcpProxy
+					if err := tg.client.Do(cmd.Context(), http.MethodPatch, "/tcp-proxies/"+p.ID, map[string]bool{"requireTls": requireTLS}, &out); err != nil {
+						return err
+					}
+					if asJSON {
+						return printJSON(out)
+					}
+					fmt.Printf("%s:%d: TLS %s\n", bold(out.Domain), out.PublicPort, out.tlsLabel())
+					return nil
+				}
+			}
+			return errors.New("TCP proxy not found (pass its public port or ID)")
+		}}
+	update.Flags().BoolVar(&requireTLS, "require-tls", true, "Refuse clients that do not negotiate TLS")
+	for _, sc := range []*cobra.Command{list, create, del, update} {
 		addTargetFlags(sc, &t, true)
 		sc.Flags().BoolVar(&asJSON, "json", false, "Output in JSON format")
 	}
-	c.AddCommand(list, create, del)
+	c.AddCommand(list, create, update, del)
 	return c
 }

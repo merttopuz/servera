@@ -7,15 +7,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
@@ -24,10 +25,11 @@ import (
 
 // ---- TCP proxy for services on other nodes ---------------------------------------------------
 
-// RunProxy forwards TCP connections from listen to target until ctx is done. It runs as the
-// entrypoint of proxy containers ("servera-agent proxy").
-func RunProxy(ctx context.Context, listen, target string, log *slog.Logger) error {
-	ln, err := net.Listen("tcp", listen)
+// RunProxy forwards TCP connections from opts.Listen to opts.Target until ctx is done, speaking
+// TLS for a database protocol when it has a certificate (ADR 0037). It runs as the entrypoint of
+// proxy containers ("servera-agent proxy").
+func RunProxy(ctx context.Context, opts ProxyOptions, log *slog.Logger) error {
+	ln, err := net.Listen("tcp", opts.Listen)
 	if err != nil {
 		return err
 	}
@@ -35,7 +37,17 @@ func RunProxy(ctx context.Context, listen, target string, log *slog.Logger) erro
 		<-ctx.Done()
 		ln.Close()
 	}()
-	log.Info("proxy listening", "listen", listen, "target", target)
+	p := &tlsProxy{opts: opts, certs: newCertFile(opts.TLSDir, opts.TLSHost), log: log}
+	p.dial = func(ctx context.Context) (net.Conn, error) {
+		d := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+		up, err := d.DialContext(ctx, "tcp", opts.Target)
+		if err != nil {
+			log.Warn("proxy dial", "target", opts.Target, "err", err)
+		}
+		return up, err
+	}
+	log.Info("proxy listening", "listen", opts.Listen, "target", opts.Target, "protocol", opts.Protocol,
+		"tls", p.canTLS(), "requireTLS", opts.RequireTLS)
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -45,28 +57,7 @@ func RunProxy(ctx context.Context, listen, target string, log *slog.Logger) erro
 			time.Sleep(100 * time.Millisecond)
 			continue
 		}
-		go func() {
-			defer c.Close()
-			d := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
-			up, err := d.DialContext(ctx, "tcp", target)
-			if err != nil {
-				log.Warn("proxy dial", "target", target, "err", err)
-				return
-			}
-			defer up.Close()
-			var wg sync.WaitGroup
-			wg.Add(2)
-			pipe := func(dst, src net.Conn) {
-				defer wg.Done()
-				_, _ = io.Copy(dst, src)
-				if tc, ok := dst.(*net.TCPConn); ok {
-					_ = tc.CloseWrite()
-				}
-			}
-			go pipe(up, c)
-			go pipe(c, up)
-			wg.Wait()
-		}()
+		go p.handle(ctx, c)
 	}
 }
 
@@ -77,7 +68,7 @@ func proxyHash(p protocol.Proxy) string {
 }
 
 // applyProxies converges proxy containers to the desired list.
-func (r *Runtime) applyProxies(ctx context.Context, image string, proxies []protocol.Proxy) error {
+func (r *Runtime) applyProxies(ctx context.Context, image, dataDir string, proxies []protocol.Proxy) error {
 	res, err := r.docker.ContainerList(ctx, client.ContainerListOptions{
 		All:     true,
 		Filters: client.Filters{}.Add("label", LabelManaged+"=true").Add("label", LabelKind+"=proxy"),
@@ -99,6 +90,30 @@ func (r *Runtime) applyProxies(ctx context.Context, image string, proxies []prot
 		}
 	}
 	var errs []error
+	// Proxies that speak TLS mount only the directory with their certificates (ADR 0037).
+	var tlsMount *mount.Mount
+	for _, p := range proxies {
+		if p.TLSHost == "" || tlsMount != nil {
+			continue
+		}
+		// The directory must exist before Docker mounts it; the certificates arrive later.
+		if err := os.MkdirAll(filepath.Join(dataDir, tcpTLSSubdir), 0o700); err != nil {
+			errs = append(errs, fmt.Errorf("proxy certificates: %w", err))
+			break
+		}
+		dm, err := r.dataMount(ctx, dataDir)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("proxy certificates: %w", err))
+			break
+		}
+		m := mount.Mount{Type: dm.Type, Source: dm.Source, Target: "/tls", ReadOnly: true}
+		if dm.Type == mount.TypeVolume {
+			m.VolumeOptions = &mount.VolumeOptions{Subpath: tcpTLSSubdir}
+		} else {
+			m.Source = strings.TrimSuffix(dm.Source, "/") + "/" + tcpTLSSubdir
+		}
+		tlsMount = &m
+	}
 	want := map[string]bool{}
 	for _, p := range proxies {
 		want[p.Name] = true
@@ -109,14 +124,25 @@ func (r *Runtime) applyProxies(ctx context.Context, image string, proxies []prot
 			}
 			_ = r.removeContainer(ctx, cur.ID, 1)
 		}
+		args := []string{"servera-agent", "proxy", "--listen", ":" + strconv.Itoa(p.Port), "--target", p.Target}
+		if p.Protocol != "" {
+			args = append(args, "--protocol", p.Protocol)
+		}
 		cfg := &container.Config{
-			Entrypoint: []string{"servera-agent", "proxy", "--listen", ":" + strconv.Itoa(p.Port), "--target", p.Target},
+			Entrypoint: args,
 			Labels:     map[string]string{LabelManaged: "true", LabelKind: "proxy", LabelConfigHash: hash},
 		}
 		hostCfg := &container.HostConfig{
 			RestartPolicy:  container.RestartPolicy{Name: container.RestartPolicyAlways},
 			SecurityOpt:    []string{"no-new-privileges:true"},
 			ReadonlyRootfs: true,
+		}
+		if p.TLSHost != "" && tlsMount != nil {
+			cfg.Entrypoint = append(cfg.Entrypoint, "--tls-dir", "/tls", "--tls-host", p.TLSHost)
+			if p.RequireTLS {
+				cfg.Entrypoint = append(cfg.Entrypoint, "--require-tls")
+			}
+			hostCfg.Mounts = []mount.Mount{*tlsMount}
 		}
 		// A TCP proxy publishes its port through Docker's default bridge, so the public path
 		// never touches the environment network (whose range the mesh firewall keeps closed

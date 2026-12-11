@@ -32,15 +32,20 @@ type TCPProxy struct {
 	ApplicationPort int       `json:"applicationPort"`
 	PublicPort      int       `json:"publicPort"`
 	CreatedAt       time.Time `json:"createdAt"`
+	// RequireTLS refuses clients that do not negotiate TLS (ADR 0037).
+	RequireTLS bool `json:"requireTls"`
 	// Domain is filled in by the API: the hostname clients connect to.
 	Domain string `json:"domain"`
+	// Protocol is filled in by the API: the database protocol the proxy speaks TLS for, or ""
+	// for a raw TCP proxy, which forwards bytes as they come.
+	Protocol string `json:"protocol"`
 }
 
-const tcpProxyCols = `id,service_id,environment_id,application_port,public_port,created_at`
+const tcpProxyCols = `id,service_id,environment_id,application_port,public_port,created_at,require_tls`
 
 func scanTCPProxy(r pgx.Row) (TCPProxy, error) {
 	var p TCPProxy
-	err := r.Scan(&p.ID, &p.ServiceID, &p.EnvironmentID, &p.ApplicationPort, &p.PublicPort, &p.CreatedAt)
+	err := r.Scan(&p.ID, &p.ServiceID, &p.EnvironmentID, &p.ApplicationPort, &p.PublicPort, &p.CreatedAt, &p.RequireTLS)
 	return p, mapErr(err)
 }
 
@@ -78,6 +83,11 @@ func (s *Store) CreateTCPProxy(ctx context.Context, serviceID, envID uuid.UUID, 
 	return TCPProxy{}, errors.New("no free public port left in the TCP proxy range")
 }
 
+func (s *Store) SetTCPProxyRequireTLS(ctx context.Context, id uuid.UUID, on bool) error {
+	_, err := s.db.Exec(ctx, `UPDATE tcp_proxies SET require_tls=$2 WHERE id=$1`, id, on)
+	return err
+}
+
 func (s *Store) DeleteTCPProxy(ctx context.Context, id uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `DELETE FROM tcp_proxies WHERE id=$1`, id)
 	return err
@@ -100,15 +110,28 @@ func (s *Server) tcpProxyRange() (int, int) {
 // proxy domain on the control-plane node, otherwise the public address of the node that
 // runs the service.
 func (s *Server) tcpProxyHost(ctx context.Context, serviceID, envID uuid.UUID) string {
-	def := s.cfg.TCPProxyDomain
-	if def == "" {
-		def = "tcp." + s.cfg.BaseDomain
-	}
 	inst, err := s.store.GetInstance(ctx, serviceID, envID)
-	if err != nil || inst.NodeID == nil || s.isControlPlaneNode(ctx, *inst.NodeID) {
+	if err != nil || inst.NodeID == nil {
+		return s.tcpProxyDomain()
+	}
+	return s.nodeTCPHost(ctx, *inst.NodeID)
+}
+
+func (s *Server) tcpProxyDomain() string {
+	if s.cfg.TCPProxyDomain != "" {
+		return s.cfg.TCPProxyDomain
+	}
+	return "tcp." + s.cfg.BaseDomain
+}
+
+// nodeTCPHost is the host name of TCP proxies on a node: the proxy domain on the control-plane
+// node, the node's public address elsewhere.
+func (s *Server) nodeTCPHost(ctx context.Context, nodeID uuid.UUID) string {
+	def := s.tcpProxyDomain()
+	if s.isControlPlaneNode(ctx, nodeID) {
 		return def
 	}
-	n, err := s.store.GetNode(ctx, *inst.NodeID)
+	n, err := s.store.GetNode(ctx, nodeID)
 	if err != nil || n.MeshEndpoint == "" {
 		return def
 	}
@@ -118,9 +141,46 @@ func (s *Server) tcpProxyHost(ctx context.Context, serviceID, envID uuid.UUID) s
 	return def
 }
 
+// tcpTLSMode is how the edge gets the certificate for a TCP proxy host: from Let's Encrypt
+// ("acme"), from its own CA ("internal", also for development hosts, which have no plain-HTTP
+// alternative here), or none when the installation turned TLS off.
+func (s *Server) tcpTLSMode(host string) string {
+	if s.cfg.DisableTLS {
+		return ""
+	}
+	if m := s.tlsMode(host); m != "none" {
+		return m
+	}
+	return "internal"
+}
+
+// proxyProtocol is the database protocol a proxy speaks TLS for: a database template's own port.
+func proxyProtocol(template string, applicationPort int) string {
+	t, ok := templateByKey(template)
+	if !ok || t.Port != applicationPort {
+		return ""
+	}
+	return engineOf(template)
+}
+
 // publicURLVariable is the connection-string variable a database template gets while it
-// has a TCP proxy, named as in Railway's templates.
+// has a TCP proxy, named as in Railway's templates, asking for TLS (ADR 0037).
 func publicURLVariable(template, slug string) (string, string) {
+	key, plain := plainPublicURL(template, slug)
+	switch engineOf(template) {
+	case "postgres":
+		return key, plain + "?sslmode=require"
+	case "redis":
+		return key, "rediss://" + strings.TrimPrefix(plain, "redis://")
+	case "mongo":
+		return key, plain + "/?tls=true"
+	}
+	return key, plain // MySQL clients encrypt when the server offers it; each spells the option its own way
+}
+
+// plainPublicURL is the public connection string as it was before the proxy spoke TLS: what
+// proxies created earlier have, and what Require TLS replaces.
+func plainPublicURL(template, slug string) (string, string) {
 	ref := func(k string) string { return "${{" + slug + "." + k + "}}" }
 	hostPort := ref("SERVERA_TCP_PROXY_DOMAIN") + ":" + ref("SERVERA_TCP_PROXY_PORT")
 	switch engineOf(template) {
@@ -155,6 +215,7 @@ func (s *Server) planTCPProxies(ctx context.Context, plan []planDeployment, node
 	}
 	seen := map[string]bool{}
 	var out []protocol.Proxy
+	tlsHost := ""
 	for _, d := range plan {
 		if *d.NodeID != nodeID || (d.Status != "active" && d.Status != "crashed") {
 			continue
@@ -165,13 +226,23 @@ func (s *Server) planTCPProxies(ctx context.Context, plan []planDeployment, node
 				continue // old and new deployment during a rollout
 			}
 			seen[name] = true
-			out = append(out, protocol.Proxy{
+			px := protocol.Proxy{
 				Name:        name,
 				Network:     networkName(d.EnvironmentID),
 				Port:        p.PublicPort,
 				PublishPort: p.PublicPort,
 				Target:      d.service.Slug + ":" + strconv.Itoa(p.ApplicationPort),
-			})
+				Protocol:    proxyProtocol(d.service.Template, p.ApplicationPort),
+			}
+			if px.Protocol != "" {
+				if tlsHost == "" {
+					tlsHost = s.nodeTCPHost(ctx, nodeID)
+				}
+				if px.TLS = s.tcpTLSMode(tlsHost); px.TLS != "" {
+					px.TLSHost, px.RequireTLS = tlsHost, p.RequireTLS
+				}
+			}
+			out = append(out, px)
 		}
 	}
 	return out, nil
@@ -195,6 +266,9 @@ func (s *Server) listTCPProxies(w http.ResponseWriter, r *http.Request) {
 	for _, p := range all {
 		if p.ServiceID == sv.ID {
 			p.Domain = host
+			if s.tcpTLSMode(host) != "" {
+				p.Protocol = proxyProtocol(sv.Template, p.ApplicationPort)
+			}
 			out = append(out, p)
 		}
 	}
@@ -248,6 +322,9 @@ func (s *Server) createTCPProxy(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	p.Domain = s.tcpProxyHost(r.Context(), sv.ID, env.ID)
+	if s.tcpTLSMode(p.Domain) != "" {
+		p.Protocol = proxyProtocol(sv.Template, p.ApplicationPort)
+	}
 	s.audit(r, &sv.ProjectID, "tcp_proxy.create", "tcp_proxy", &p.ID, map[string]int{"applicationPort": p.ApplicationPort, "publicPort": p.PublicPort})
 	s.hub.PushAll(r.Context())
 	writeJSON(w, http.StatusCreated, p)
@@ -279,9 +356,10 @@ func (s *Server) deleteTCPProxy(w http.ResponseWriter, r *http.Request) {
 	}
 	// Drop the public connection string we added, unless the user changed it.
 	if key, val := publicURLVariable(sv.Template, sv.Slug); key != "" {
+		_, plain := plainPublicURL(sv.Template, sv.Slug)
 		existing, _ := s.store.ListVariables(r.Context(), p.EnvironmentID, &sv.ID, false)
 		for _, v := range existing {
-			if v.Key == key && v.Value == val {
+			if v.Key == key && (v.Value == val || v.Value == plain) {
 				_ = s.store.UpsertVariables(r.Context(), sv.ProjectID, p.EnvironmentID, &sv.ID, nil, []string{key})
 			}
 		}
@@ -289,4 +367,68 @@ func (s *Server) deleteTCPProxy(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, &sv.ProjectID, "tcp_proxy.delete", "tcp_proxy", &p.ID, map[string]int{"publicPort": p.PublicPort})
 	s.hub.PushAll(r.Context())
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// PATCH /tcp-proxies/{proxyID} {"requireTls": true}: refuse or accept plaintext clients. Turning
+// it on also moves a public connection string that still has its old default to the TLS one.
+func (s *Server) updateTCPProxy(w http.ResponseWriter, r *http.Request) {
+	id, err := uuidParam(r, "proxyID")
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	var in struct {
+		RequireTLS *bool `json:"requireTls"`
+	}
+	if err := decode(r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if in.RequireTLS == nil {
+		writeError(w, http.StatusUnprocessableEntity, "requireTls is required")
+		return
+	}
+	p, err := s.store.GetTCPProxy(r.Context(), id)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	sv, err := s.store.GetService(r.Context(), p.ServiceID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if err := s.authorizeProject(r, sv.ProjectID, "member"); err != nil {
+		s.fail(w, err)
+		return
+	}
+	host := s.tcpProxyHost(r.Context(), sv.ID, p.EnvironmentID)
+	if *in.RequireTLS && (proxyProtocol(sv.Template, p.ApplicationPort) == "" || s.tcpTLSMode(host) == "") {
+		writeError(w, http.StatusUnprocessableEntity, "this proxy forwards raw TCP and cannot require TLS")
+		return
+	}
+	if err := s.store.SetTCPProxyRequireTLS(r.Context(), id, *in.RequireTLS); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if *in.RequireTLS {
+		if key, val := publicURLVariable(sv.Template, sv.Slug); key != "" {
+			_, plain := plainPublicURL(sv.Template, sv.Slug)
+			existing, _ := s.store.ListVariables(r.Context(), p.EnvironmentID, &sv.ID, false)
+			for _, v := range existing {
+				if v.Key == key && v.Value == plain && plain != val {
+					if err := s.store.UpsertVariables(r.Context(), sv.ProjectID, p.EnvironmentID, &sv.ID, map[string]string{key: val}, nil); err != nil {
+						s.fail(w, err)
+						return
+					}
+				}
+			}
+		}
+	}
+	p.RequireTLS = *in.RequireTLS
+	p.Domain = host
+	p.Protocol = proxyProtocol(sv.Template, p.ApplicationPort)
+	s.audit(r, &sv.ProjectID, "tcp_proxy.update", "tcp_proxy", &p.ID, map[string]bool{"requireTls": p.RequireTLS})
+	s.hub.PushAll(r.Context())
+	writeJSON(w, http.StatusOK, p)
 }

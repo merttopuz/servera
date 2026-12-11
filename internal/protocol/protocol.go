@@ -254,6 +254,14 @@ type Proxy struct {
 	// PublishPort, when set, publishes Port on all host addresses (TCP proxies). Such
 	// proxies have no aliases.
 	PublishPort int `json:"publishPort,omitempty"`
+	// Protocol is the database protocol the TCP proxy speaks TLS for (postgres, mysql, redis,
+	// mongo); empty for raw TCP (ADR 0037).
+	Protocol string `json:"protocol,omitempty"`
+	// TLSHost is the certificate the proxy presents, which the edge obtains the way TLS says
+	// (acme or internal); empty when the proxy has no TLS.
+	TLSHost    string `json:"tlsHost,omitempty"`
+	TLS        string `json:"tls,omitempty"`
+	RequireTLS bool   `json:"requireTls,omitempty"`
 }
 
 type Volume struct {

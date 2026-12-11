@@ -404,6 +404,7 @@ export const api = {
     request<TCPProxy[]>('GET', `/services/${id}/tcp-proxies`, { query: env(environmentId) }),
   createTCPProxy: (id: UUID, environmentId: UUID, applicationPort?: number) =>
     request<TCPProxy>('POST', `/services/${id}/tcp-proxies`, { query: env(environmentId), body: { applicationPort } }),
+  updateTCPProxy: (proxyId: UUID, body: { requireTls: boolean }) => request<TCPProxy>('PATCH', `/tcp-proxies/${proxyId}`, { body }),
   deleteTCPProxy: (proxyId: UUID) => request<void>('DELETE', `/tcp-proxies/${proxyId}`),
   volumes: (id: UUID, environmentId: UUID) =>
     request<Volume[]>('GET', `/services/${id}/volumes`, { query: env(environmentId) }),

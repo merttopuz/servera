@@ -42,6 +42,7 @@ record supersedes an earlier one.
 | [0034](0034-account-security.md) | Two-step sign-in, passwords, sessions and recovery | Accepted |
 | [0035](0035-volume-backups.md) | Backups of app volumes | Accepted |
 | [0036](0036-mysql-point-in-time-recovery.md) | Point-in-time recovery for MySQL and MariaDB | Accepted |
+| [0037](0037-tls-for-tcp-proxies.md) | TLS for databases reached through a TCP proxy | Accepted |
 
 ## Template
 

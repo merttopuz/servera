@@ -50,3 +50,28 @@ func TestSortRoutesExactBeforeWildcard(t *testing.T) {
 		t.Fatalf("order = %v, want %s", got, want)
 	}
 }
+
+func TestRenderTCPCertHosts(t *testing.T) {
+	e := &Edge{ACMEEmail: "ops@example.com"}
+	cfg := e.render([]protocol.Route{{Host: "app.example.com", Upstreams: []string{"a:80"}, TLS: "acme"}},
+		CertHost{Host: "tcp.example.com", TLS: "acme"}, CertHost{Host: "203.0.113.7", TLS: "acme"},
+		CertHost{Host: "tcp.dev.localhost", TLS: "internal"}, CertHost{Host: "app.example.com", TLS: "acme"})
+	tlsApp := cfg["apps"].(obj)["tls"].(obj)
+	automate := tlsApp["certificates"].(obj)["automate"].([]string)
+	if strings.Join(automate, ",") != "tcp.example.com,203.0.113.7,tcp.dev.localhost" {
+		t.Fatalf("automate: %v", automate)
+	}
+	issuers := map[string]obj{}
+	for _, p := range tlsApp["automation"].(obj)["policies"].([]obj) {
+		issuers[p["subjects"].([]string)[0]] = p["issuers"].([]obj)[0]
+	}
+	if iss := issuers["203.0.113.7"]; iss["module"] != "acme" || iss["profile"] != "shortlived" || iss["email"] != "ops@example.com" {
+		t.Fatalf("an IP gets Let's Encrypt's six-day profile: %v", iss)
+	}
+	if iss := issuers["tcp.example.com"]; iss["module"] != "acme" || iss["profile"] != nil {
+		t.Fatalf("a name gets a regular certificate: %v", iss)
+	}
+	if iss := issuers["tcp.dev.localhost"]; iss["module"] != "internal" {
+		t.Fatalf("development uses the edge's own CA: %v", iss)
+	}
+}

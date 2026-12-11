@@ -310,15 +310,19 @@ func (a *Agent) reconcileLoop(ctx context.Context) {
 				err = errors.Join(err, fmt.Errorf("mesh: %w", merr))
 			}
 		}
-		if perr := a.runtime.applyProxies(actx, a.cfg.AgentImage, ds.Proxies); perr != nil {
+		if perr := a.runtime.applyProxies(actx, a.cfg.AgentImage, a.cfg.DataDir, ds.Proxies); perr != nil {
 			err = errors.Join(err, perr)
 		}
 		if terr := a.takeover.Apply(actx, ds.Takeover); terr != nil {
 			err = errors.Join(err, terr)
 		}
 		a.access.SetRoutes(ds.Routes)
-		if eerr := a.edge.Apply(actx, ds.Routes); eerr != nil {
+		certs := tcpCertHosts(ds.Proxies)
+		if eerr := a.edge.Apply(actx, ds.Routes, certs...); eerr != nil {
 			err = errors.Join(err, eerr)
+		}
+		if cerr := a.runtime.syncTCPCerts(actx, a.cfg.DataDir, certs); cerr != nil {
+			err = errors.Join(err, fmt.Errorf("tcp proxy certificates: %w", cerr))
 		}
 		cancel()
 		a.desiredMu.Lock()

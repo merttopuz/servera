@@ -15,8 +15,28 @@ How to write an entry:
 
 ### Added
 
+- **Databases reached from outside are encrypted.** A database's TCP proxy now speaks TLS the way
+  each database starts it (Postgres, MySQL, MariaDB, Redis and MongoDB), with a certificate for the
+  proxy's host name that clients can verify: Let's Encrypt's, also for a server addressed by its IP.
+  The `*_PUBLIC_URL` connection strings ask for TLS (`sslmode=require`, `rediss://`, `tls=true`),
+  and node-postgres, which checks the certificate, connects with them as they are. Nothing about the
+  database changes and nothing restarts.
+- **Require TLS**, per proxy, refuses clients that do not encrypt, with an error that says how to
+  connect. New proxies require it; the dashboard, `servera tcp-proxy update` and the
+  `update-tcp-proxy` MCP tool turn it on or off.
 - **GlitchTip template.** Error tracking that works with Sentry's SDKs, with uptime monitoring, in
   one step: GlitchTip with its Postgres (started with the lock pool GlitchTip needs) and Redis.
+
+### Upgrade notes
+
+- Database proxies that exist already keep letting plaintext clients in, so nothing that connects
+  today stops. Turn on Require TLS for each (service → Settings → Public network, marked with an
+  open lock) once its clients connect with TLS; turning it on moves an unedited `*_PUBLIC_URL` to
+  the TLS form.
+- With several servers, run Upgrade Servers: TLS is in the agent. Each database proxy restarts once
+  when its agent is upgraded, which drops connections open through it.
+- A server addressed by its IP gets a six-day Let's Encrypt certificate for that IP, renewed by its
+  edge, which needs port 80 or 443 reachable as it does for HTTPS.
 
 ## v0.1.0-rc.9 (2026-12-11)
 

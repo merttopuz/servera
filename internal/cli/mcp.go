@@ -826,7 +826,7 @@ func NewMCPServer() *mcp.Server {
 	}, readOnly)
 
 	// ---- TCP proxies ----
-	tool(s, "list-tcp-proxies", "Public TCP ports of a service (host:port → application port).", func(ctx context.Context, in serviceIn) (any, error) {
+	tool(s, "list-tcp-proxies", "Public TCP ports of a service (host:port → application port), and whether each requires TLS.", func(ctx context.Context, in serviceIn) (any, error) {
 		tg, err := resolve(ctx, in.flags(), true)
 		if err != nil {
 			return nil, err
@@ -868,6 +868,28 @@ func NewMCPServer() *mcp.Server {
 		}
 		return nil, fmt.Errorf("TCP proxy %q not found", in.Proxy)
 	}, destructive)
+
+	type tlsTCPIn struct {
+		delTCPIn
+		RequireTLS bool `json:"requireTls" jsonschema:"true refuses clients that do not negotiate TLS; false lets plaintext clients in"`
+	}
+	tool(s, "update-tcp-proxy", "Require TLS on a database's TCP proxy, or let plaintext clients in. Turning it on also moves an old default *_PUBLIC_URL to its TLS form.", func(ctx context.Context, in tlsTCPIn) (any, error) {
+		tg, err := resolve(ctx, in.flags(), true)
+		if err != nil {
+			return nil, err
+		}
+		var ps []tcpProxy
+		if err := tg.client.Do(ctx, http.MethodGet, "/services/"+tg.service.Service.ID+"/tcp-proxies"+tg.envQ(), nil, &ps); err != nil {
+			return nil, err
+		}
+		for _, p := range ps {
+			if in.Proxy == p.ID || in.Proxy == strconv.Itoa(p.PublicPort) {
+				var out tcpProxy
+				return out, tg.client.Do(ctx, http.MethodPatch, "/tcp-proxies/"+p.ID, map[string]bool{"requireTls": in.RequireTLS}, &out)
+			}
+		}
+		return nil, fmt.Errorf("TCP proxy %q not found", in.Proxy)
+	})
 
 	// ---- volumes ----
 	tool(s, "list-volumes", "Volumes of a service.", func(ctx context.Context, in serviceIn) (any, error) {
