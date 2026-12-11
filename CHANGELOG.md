@@ -15,6 +15,8 @@ How to write an entry:
 
 ### Added
 
+- **Ghostfolio template.** A private dashboard for stocks, ETFs and crypto across your accounts,
+  in one step: Ghostfolio on Postgres and Redis, where the first account is the admin.
 - **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
   access token, their repositories show in the repository picker, private ones build, every push
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the

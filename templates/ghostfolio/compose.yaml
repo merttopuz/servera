@@ -1,0 +1,45 @@
+# Ghostfolio with its Postgres and Redis. A Servera template (templates/README.md); `docker compose
+# up` runs it too. Right after deploying: sign up with "Get Started" (the first account is the admin
+# and signs in with the security token it is shown: keep it), then turn off User Signup in Admin
+# Control → Overview, which stays on until you do.
+x-servera:
+  name: Ghostfolio
+  description: Track stocks, ETFs and crypto across your accounts in one private wealth dashboard.
+  category: Finance
+  website: https://ghostfol.io
+  license: AGPL-3.0
+  icon: { color: "#36cfcc" }
+
+services:
+  ghostfolio:
+    image: ghostfolio/ghostfolio:3
+    x-servera: { name: Ghostfolio }
+    ports: ["3333:3333"]
+    environment:
+      DATABASE_URL: postgresql://ghostfolio:${POSTGRES_PASSWORD}@postgres:5432/ghostfolio?connect_timeout=300
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      ACCESS_TOKEN_SALT: ${ACCESS_TOKEN_SALT}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      ROOT_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      TRUST_PROXY: "1"
+    depends_on: [postgres, redis]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: ghostfolio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ghostfolio
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  redis:
+    image: valkey/valkey:9
+    x-servera: { name: Redis }
+    command: valkey-server --requirepass ${REDIS_PASSWORD}
+
+volumes:
+  postgres:

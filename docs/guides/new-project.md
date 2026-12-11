@@ -46,6 +46,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Meilisearch | Meilisearch (with a volume) | MIT AND BUSL-1.1 |
 | Memos | Memos (with a volume), Postgres | MIT |
 | Grafana | Grafana (with a volume) | AGPL-3.0 |
+| Ghostfolio | Ghostfolio, Postgres, Redis | AGPL-3.0 |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -89,6 +90,7 @@ becomes the admin instead, sign up right after deploying.
 | Meilisearch | No sign-in: every request carries `MEILI_MASTER_KEY` or a key made with it. A new release needs `MEILI_UPGRADE_DB=true` for one start, after a backup. |
 | Memos | The first account made on the sign-up page is the admin. Others can sign up until you turn on "Disallow user registration" in Settings. |
 | Grafana | `admin` with `GF_SECURITY_ADMIN_PASSWORD`. Change it after signing in. |
+| Ghostfolio | Right after deploying: 1. sign up with **Get Started**; that first account is the admin and signs in with the security token it is shown, so keep it. 2. Turn off **User Signup** in Admin Control → Overview; until then anyone can sign up. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are
