@@ -171,7 +171,7 @@ loses data. The release candidates move toward it on four tracks; 1.0 ships when
 
 **Community**
 - ✅ Contributors' pull requests reviewed and tested end to end ([CONTRIBUTING.md](../CONTRIBUTING.md))
-- ○ Good first issues kept open for newcomers (templates, guides)
+- ✅ Good first issues open for newcomers: twelve templates; ○ guides
 - ○ GitHub Discussions for questions
 - ○ A regular release cadence
 
