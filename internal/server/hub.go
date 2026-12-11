@@ -119,6 +119,12 @@ type agentConn struct {
 	conn     *wire.Conn
 	mu       sync.Mutex
 	pending  map[string]*pendingRequest
+
+	// pushMu serializes DesiredState pushes on this connection so concurrent PushAll calls
+	// cannot race or send stale states out of order; lastPushHash resets on reconnect.
+	pushMu       sync.Mutex
+	lastPushHash [32]byte
+	hasPushed    bool
 }
 
 type pendingRequest struct {
@@ -559,6 +565,8 @@ func (h *Hub) Push(ctx context.Context, nodeID uuid.UUID) {
 	h.pushWithSnapshot(ctx, nodeID, nil)
 }
 
+const pushConcurrency = 8
+
 func (h *Hub) pushWithSnapshot(ctx context.Context, nodeID uuid.UUID, snap *clusterSnapshot) {
 	h.mu.RLock()
 	ac, ok := h.agents[nodeID]
@@ -581,12 +589,24 @@ func (h *Hub) pushWithSnapshot(ctx context.Context, nodeID uuid.UUID, snap *clus
 		h.srv.log.Error("compute desired state", "node", nodeID, "err", err)
 		return
 	}
+	hash, hashErr := hashDesiredState(ds)
+	ac.pushMu.Lock()
+	defer ac.pushMu.Unlock()
+	if hashErr == nil && ac.hasPushed && ac.lastPushHash == hash {
+		return
+	}
 	if err := ac.conn.Send(ctx, protocol.TypeDesiredState, "", ds); err != nil {
 		h.srv.log.Warn("push desired state", "node", nodeID, "err", err)
+		return
+	}
+	if hashErr == nil {
+		ac.lastPushHash = hash
+		ac.hasPushed = true
 	}
 }
 
-// PushAll sends the desired state to every connected node, loading the shared cluster snapshot once.
+// PushAll sends the desired state to every connected node in parallel (bounded), loading the
+// shared cluster snapshot once.
 func (h *Hub) PushAll(ctx context.Context) {
 	nodes := h.OnlineNodes()
 	if len(nodes) == 0 {
@@ -597,9 +617,18 @@ func (h *Hub) PushAll(ctx context.Context) {
 		h.srv.log.Error("load cluster snapshot", "err", err)
 		return
 	}
+	sem := make(chan struct{}, pushConcurrency)
+	var wg sync.WaitGroup
 	for _, id := range nodes {
-		h.pushWithSnapshot(ctx, id, snap)
+		sem <- struct{}{}
+		wg.Add(1)
+		go func(nodeID uuid.UUID) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			h.pushWithSnapshot(ctx, nodeID, snap)
+		}(id)
 	}
+	wg.Wait()
 }
 
 func (h *Hub) String() string {
