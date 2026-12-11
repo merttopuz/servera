@@ -49,6 +49,7 @@ record supersedes an earlier one.
 | [0041](0041-pull-request-previews.md) | Pull request previews | Accepted |
 | [0042](0042-workspaces.md) | Workspaces | Accepted |
 | [0043](0043-workspace-members-and-invitations.md) | Workspace members and invitations | Accepted |
+| [0044](0044-gitlab-gitea-forgejo.md) | GitLab, Gitea and Forgejo | Accepted |
 
 ## Template
 
