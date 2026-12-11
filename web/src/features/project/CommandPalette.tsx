@@ -5,13 +5,15 @@ import { Command } from 'cmdk'
 import { ArrowLeft, Container, CornerDownLeft, FileCode2, Lock, Rocket, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { GitHubMark, ServiceIcon } from '@/components/ServiceIcon'
+import { ServiceIcon } from '@/components/ServiceIcon'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
 import { Kbd } from '@/components/ui/Kbd'
 import { api, errorMessage } from '@/lib/api'
+import { repoProvider, repoSource } from '@/lib/github'
+import { GitProviderMark } from '@/components/GitProviderMark'
 import { useGitHubRepos } from '@/lib/workspace'
 import { relativeTime } from '@/lib/format'
 import { keys, useTemplates } from '@/lib/queries'
@@ -127,11 +129,11 @@ export function CommandPalette({
               <Command.List className="max-h-[min(60vh,440px)] overflow-y-auto p-1.5">
                 <Command.Empty className="px-3 py-8 text-center text-[13px] text-fg-muted">No results.</Command.Empty>
                 <Group heading="Apps">
-                  <Item value="github repository repo git" onSelect={() => setMode('repo')}>
+                  <Item value="git repository repo github gitlab gitea forgejo" onSelect={() => setMode('repo')}>
                     <Tile>
-                      <GitHubMark className="size-4" />
+                      <GitProviderMark provider="git" className="size-4" />
                     </Tile>
-                    <span className="flex-1">From GitHub</span>
+                    <span className="flex-1">From a Git Repository</span>
                     <span className="text-xs text-fg-subtle">Builds every push</span>
                   </Item>
                   <Item value="docker image container" onSelect={() => setMode('image')}>
@@ -352,21 +354,21 @@ function SourceForm({
           <ArrowLeft className="size-4" />
         </button>
         <span className="flex items-center gap-2 text-[14px] font-medium">
-          {isRepo ? <GitHubMark className="size-4" /> : <Container className="size-4 text-[#1d91e6]" />}
-          {isRepo ? 'Deploy a GitHub repository' : 'Deploy a Docker image'}
+          {isRepo ? <GitProviderMark provider={repoProvider(repo)} className="size-4" /> : <Container className="size-4 text-[#1d91e6]" />}
+          {isRepo ? 'Deploy a Git repository' : 'Deploy a Docker image'}
         </span>
       </div>
       <div className="flex flex-col gap-4 p-4">
         {isRepo ? (
           <>
-            <Field label="Repository" htmlFor="cp-repo" hint="Pick one of your repositories, or type owner/name or any https Git URL.">
+            <Field label="Repository" htmlFor="cp-repo" hint="Pick one of your repositories, or type GitHub's owner/name or any repository's address.">
               <Input
                 id="cp-repo"
                 autoFocus
                 required
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Search your repositories or paste owner/name"
+                placeholder="Search your repositories or paste an address"
                 value={repo}
                 onChange={(e) => setRepo(e.target.value)}
               />
@@ -374,7 +376,7 @@ function SourceForm({
             <RepoSuggestions
               query={repo}
               onPick={(r) => {
-                setRepo(r.fullName)
+                setRepo(repoSource(r))
                 setBranch((b) => (b ? b : r.defaultBranch))
               }}
             />
@@ -417,15 +419,15 @@ function SourceForm({
   )
 }
 
-/** Repositories the GitHub App can read, filtered by what is typed. Hidden without an app. */
+/** Repositories of the Git servers the workspace may use, filtered by what is typed. Hidden without any. */
 function RepoSuggestions({ query, onPick }: { query: string; onPick: (r: GitHubRepo) => void }) {
   const repos = useGitHubRepos()
   const q = query.trim().toLowerCase()
   const matches = useMemo(() => {
     const list = repos.data ?? []
-    if (list.some((r) => r.fullName.toLowerCase() === q)) return []
+    if (list.some((r) => r.fullName.toLowerCase() === q || repoSource(r).toLowerCase() === q)) return []
     return list
-      .filter((r) => !q || r.fullName.toLowerCase().includes(q))
+      .filter((r) => !q || r.fullName.toLowerCase().includes(q) || repoSource(r).toLowerCase().includes(q))
       .sort((a, b) => b.pushedAt.localeCompare(a.pushedAt))
       .slice(0, 6)
   }, [repos.data, q])
@@ -434,13 +436,13 @@ function RepoSuggestions({ query, onPick }: { query: string; onPick: (r: GitHubR
   return (
     <ul className="-mt-2 overflow-hidden rounded-[12px] bg-surface-2/60" aria-label="Your repositories">
       {matches.map((r) => (
-        <li key={r.fullName}>
+        <li key={repoSource(r)}>
           <button
             type="button"
             onClick={() => onPick(r)}
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
           >
-            <GitHubMark className="size-3.5 shrink-0 text-fg-muted" />
+            <GitProviderMark provider={r.provider} className="size-3.5 shrink-0 text-fg-muted" />
             <span className="flex-1 truncate">{r.fullName}</span>
             {r.private && <Lock className="size-3 text-fg-subtle" aria-label="Private" />}
             <span className="text-xs text-fg-subtle">{relativeTime(r.pushedAt)}</span>

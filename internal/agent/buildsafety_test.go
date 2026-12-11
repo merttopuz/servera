@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -68,6 +69,12 @@ func TestCredentialScope(t *testing.T) {
 		"https://u:p@github.com/acme/app":    "",
 		"http://github.com/acme/app":         "",
 		"https://github.com/":                "",
+		// Plain HTTP only to a Git server on a private network (ADR 0044).
+		"http://192.168.1.5:3000/acme/app.git": "http://192.168.1.5:3000/acme/",
+		"http://gitea.lan/acme/app.git":        "http://gitea.lan/acme/",
+		"http://gitea:3000/acme/app.git":       "http://gitea:3000/acme/",
+		"http://8.8.8.8/acme/app.git":          "",
+		"http://git.example.com/acme/app.git":  "",
 	} {
 		got, ok := credentialScope(in)
 		if got != want || ok != (want != "") {
@@ -124,6 +131,42 @@ func TestGitAuthScope(t *testing.T) {
 	out, err := exec.Command("git", append(args, "ls-remote", "file://"+t.TempDir())...).CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "not allowed") {
 		t.Errorf("file:// remote not refused: %v %s", err, out)
+	}
+}
+
+// TestGitAuthPrivateHTTP runs real git against a plain HTTP server on loopback, as a Gitea on a
+// private network would answer: the protocol is allowed and the provider's username is sent; a
+// public address over HTTP is never allowed.
+func TestGitAuthPrivateHTTP(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	var mu sync.Mutex
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		got = r.Header.Get("Authorization")
+		mu.Unlock()
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	t.Setenv("GIT_TERMINAL_PROMPT", "0")
+	repo := srv.URL + "/acme/app.git" // http://127.0.0.1:port
+	args := gitAuthArgs(protocol.BuildRequest{RepoURL: repo, GitToken: "tok", GitUser: "oauth2"})
+	_ = exec.Command("git", append(args, "ls-remote", repo)...).Run()
+	mu.Lock()
+	defer mu.Unlock()
+	want := "Basic " + base64.StdEncoding.EncodeToString([]byte("oauth2:tok"))
+	if got != want {
+		t.Errorf("Authorization = %q, want %q", got, want)
+	}
+	public := gitAuthArgs(protocol.BuildRequest{RepoURL: "http://git.example.com/acme/app.git", GitToken: "tok"})
+	if strings.Contains(strings.Join(public, " "), "protocol.http.allow") || strings.Contains(strings.Join(public, " "), "extraHeader") {
+		t.Errorf("a public http:// remote got the protocol or the credential: %v", public)
+	}
+	def := gitAuthArgs(protocol.BuildRequest{RepoURL: "https://github.com/acme/app.git", GitToken: "tok"})
+	if !strings.Contains(strings.Join(def, " "), base64.StdEncoding.EncodeToString([]byte("x-access-token:tok"))) {
+		t.Errorf("without GitUser the credential is not GitHub's: %v", def)
 	}
 }
 

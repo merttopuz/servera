@@ -1,20 +1,21 @@
 # Connecting GitHub
 
 Servera connects to GitHub through a **private GitHub App that you own**. Each Servera installation
-creates its own app; no shared third-party app ever gets access to your code.
+creates its own app; no shared third-party app ever gets access to your code. GitLab, Gitea and
+Forgejo connect with an access token instead: [their guide](git-servers.md).
 
 ## Set up (one click)
 
-1. Settings → GitHub → **Create GitHub App** (optionally for an organization).
+1. Settings → Git → **Create GitHub App** (optionally for an organization).
 2. GitHub shows the app Servera prepared. Confirm with **Create GitHub App for <account>**.
    GitHub may ask you to re-authenticate first (sudo mode).
 3. GitHub sends the app's credentials back to Servera, which stores them encrypted, and opens the
    install page. Choose **All repositories** or select repositories, then **Install**.
-4. You land back on Settings → GitHub showing the connected app and its installations.
+4. You land back on Settings → Git showing the connected app and its installations.
 
 Install the app on more accounts or organizations with **Install on another account**.
 
-With more than one workspace, Settings → GitHub → **Workspaces** says which accounts each workspace
+With more than one workspace, Settings → Git → **Workspaces** says which accounts each workspace
 may use: its members list, build and preview only those accounts' private repositories. The token in
 `SERVERA_GITHUB_TOKEN` is one more account there. See [Workspaces](workspaces.md#github).
 

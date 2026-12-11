@@ -4,6 +4,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"regexp"
 	"strings"
@@ -236,17 +237,42 @@ func NormalizeRepoURL(repo string) (string, error) {
 		return "https://github.com/" + strings.TrimSuffix(r, ".git") + ".git", nil
 	case strings.HasPrefix(r, "github.com/"):
 		return "https://" + strings.TrimSuffix(r, ".git") + ".git", nil
-	case strings.HasPrefix(r, "https://"):
+	case strings.HasPrefix(r, "https://"), strings.HasPrefix(r, "http://"):
 		u, err := url.Parse(r)
 		if err != nil || u.Host == "" {
 			return "", fmt.Errorf("source.repo %q is not a valid URL", repo)
 		}
 		if u.User != nil {
-			return "", fmt.Errorf("source.repo must not contain credentials: connect the GitHub App or set SERVERA_GITHUB_TOKEN instead")
+			return "", fmt.Errorf("source.repo must not contain credentials: connect its Git server in Settings → Git instead")
+		}
+		if u.Scheme == "http" && !PrivateGitHost(u.Hostname()) {
+			return "", fmt.Errorf("source.repo %q: plain http:// is only for a Git server on a private network; use https://", repo)
 		}
 		return r, nil
 	}
 	return "", fmt.Errorf("source.repo %q must be owner/name or an https URL", repo)
+}
+
+// PrivateGitHost reports whether a Git server's host is on a private network, the only place a
+// repository may be reached over plain HTTP (ADR 0044): a private, loopback or link-local address,
+// a single-label name, or a name under a suffix reserved for local use.
+func PrivateGitHost(host string) bool {
+	host = strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
+	}
+	if host == "localhost" || !strings.Contains(host, ".") {
+		return true
+	}
+	for _, suffix := range []string{".lan", ".local", ".home.arpa", ".internal", ".localhost"} {
+		if strings.HasSuffix(host, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 var slugRe = regexp.MustCompile(`[^a-z0-9]+`)

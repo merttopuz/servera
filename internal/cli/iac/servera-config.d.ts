@@ -8,7 +8,7 @@ declare module "servera/config" {
   type VariableValue = string;
 
   interface RepoSource {
-    /** owner/name on GitHub, or an https clone URL. */
+    /** owner/name on GitHub, or the clone URL of any Git server (GitLab, Gitea, Forgejo). */
     repo: string;
     branch?: string;
     /** Subdirectory of a monorepo. */

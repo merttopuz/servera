@@ -211,7 +211,7 @@ func serviceCmd() *cobra.Command {
 		return nil
 	}}
 	addTargetFlags(connect, &st, true)
-	connect.Flags().StringVar(&repo, "repo", "", "GitHub repository (owner/name or https URL)")
+	connect.Flags().StringVar(&repo, "repo", "", "Repository: GitHub owner/name, or the clone URL of any Git server")
 	connect.Flags().StringVar(&branch, "branch", "", "Branch (defaults to the repository's default branch)")
 	connect.Flags().StringVar(&image, "image", "", "Docker image")
 	source.AddCommand(connect)
@@ -291,7 +291,7 @@ func addCmd() *cobra.Command {
 	addTargetFlags(c, &t, false)
 	c.Flags().StringVarP(&database, "database", "d", "", "Database to add: postgres, mysql, mariadb, redis (Valkey), redis-official, mongo")
 	c.Flags().StringVarP(&name, "service", "s", "", "Name of the new service")
-	c.Flags().StringVarP(&repo, "repo", "r", "", "Repository to deploy (owner/name or https URL)")
+	c.Flags().StringVarP(&repo, "repo", "r", "", "Repository to deploy: GitHub owner/name, or the clone URL of any Git server")
 	c.Flags().StringVar(&branch, "branch", "", "Branch of the repository")
 	c.Flags().StringVarP(&image, "image", "i", "", "Docker image to deploy")
 	c.Flags().StringVarP(&stack, "template", "t", "", "Template to add with its databases, wired and deployed: n8n, uptime-kuma, umami… (servera add -t list)")

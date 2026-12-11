@@ -199,7 +199,7 @@ function Setup({
                 Connect GitHub
               </Button>
             ) : (
-              <span className="text-[12.5px] text-fg-subtle">Ask the installation's owner (Settings → GitHub).</span>
+              <span className="text-[12.5px] text-fg-subtle">Ask the installation's owner (Settings → Git).</span>
             ))
           }
         />
@@ -288,7 +288,7 @@ function Watching({ data, syncing, onSync }: { data: ProjectPreviews; syncing: b
       ? 'Servera looks every minute: GitHub cannot reach this installation to tell it.'
       : data.github.app
         ? 'Servera looks every five minutes (see above).'
-        : 'Servera looks every five minutes: without the GitHub App (Settings → GitHub), GitHub allows 60 requests an hour.'
+        : 'Servera looks every five minutes: without the GitHub App (Settings → Git), GitHub allows 60 requests an hour.'
   return (
     <div className="flex items-start gap-3 px-1">
       <GitBranch className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />

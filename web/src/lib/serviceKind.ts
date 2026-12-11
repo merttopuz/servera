@@ -1,4 +1,5 @@
 import type { Service, SourceConfig } from './types'
+import { GIT_PROVIDER_NAMES, repoProvider } from './github'
 
 const engines: Record<string, { label: string; color: string }> = {
   postgres: { label: 'PostgreSQL', color: '#4a8fd8' },
@@ -17,7 +18,10 @@ export function serviceKindLabel(service: Pick<Service, 'template' | 'icon'>, so
   if (service.template === 'bucket') return 'S3 bucket'
   const engine = engineInfo(service)
   if (engine) return engine.label
-  if (source?.type === 'repo') return 'GitHub repository'
+  if (source?.type === 'repo') {
+    const p = repoProvider(source.repo)
+    return `${p === 'git' ? 'Git' : GIT_PROVIDER_NAMES[p]} repository`
+  }
   if (source?.type === 'image') return 'Docker image'
   return 'Empty service'
 }

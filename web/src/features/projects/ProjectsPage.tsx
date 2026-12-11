@@ -449,7 +449,7 @@ function FirstRun({ onNew, onImport, workspace }: { onNew: () => void; onImport:
           : 'A project holds an app and everything it needs: databases, buckets, domains and environments.'}
       </p>
       <div className="mt-8 grid grid-cols-2 gap-4 text-left">
-        <FirstRunChoice icon={<Plus className="size-5" />} title="New Project" text="Deploy a GitHub repository, a container image or a database." onClick={onNew} />
+        <FirstRunChoice icon={<Plus className="size-5" />} title="New Project" text="Deploy a Git repository, a container image or a database." onClick={onNew} />
         <FirstRunChoice icon={<Download className="size-5" />} title="Import from Railway" text="Bring a whole project over, with its variables, domains and data." onClick={onImport} />
       </div>
     </div>

@@ -3,6 +3,7 @@
 import type { References } from './references'
 import type {
   AccountSecurity,
+  GitConnection,
   Invitation,
   Invite,
   Member,
@@ -479,9 +480,14 @@ export const api = {
     request<GitHubManifest>('POST', '/github/manifest', { body: { organization: organization ?? '', returnTo } }),
   githubDisconnect: () => request<void>('DELETE', '/github'),
   // The GitHub accounts a workspace was given (ADR 0042): its repositories, and a repository's branches.
-  githubRepos: (workspace: UUID) => request<GitHubRepo[]>('GET', '/github/repos', { query: { workspace } }),
+  githubRepos: (workspace: UUID) => request<GitHubRepo[]>('GET', '/git/repos', { query: { workspace } }),
   githubBranches: (repo: string, workspace: UUID) =>
-    request<{ defaultBranch: string; private: boolean; branches: string[] }>('GET', '/github/branches', { query: { repo, workspace } }),
+    request<{ defaultBranch: string; private: boolean; branches: string[] }>('GET', '/git/branches', { query: { repo, workspace } }),
+  // GitLab, Gitea and Forgejo connections (ADR 0044)
+  gitConnections: () => request<GitConnection[]>('GET', '/git/connections'),
+  createGitConnection: (input: { kind: 'gitlab' | 'gitea'; baseUrl: string; token: string; workspaces: UUID[] }) =>
+    request<GitConnection>('POST', '/git/connections', { body: input }),
+  deleteGitConnection: (id: UUID) => request<void>('DELETE', `/git/connections/${id}`),
   setWorkspaceGitHub: (id: UUID, accounts: string[]) => request<void>('PUT', `/workspaces/${id}/github`, { body: { accounts } }),
   stacks: () => request<Stack[]>('GET', '/stacks'),
   createStack: (projectId: UUID, key: string) => request<Service[]>('POST', `/projects/${projectId}/stacks/${key}`),

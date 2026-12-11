@@ -405,12 +405,20 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 	case model.SourceRepo:
 		repoURL, _ := model.NormalizeRepoURL(cfg.Source.Repo)
 		image := fmt.Sprintf("servera/%s:%s", dep.ServiceID, dep.ID)
+		// GitHub's App or token, or a GitLab, Gitea or Forgejo connection's (ADR 0044).
+		cred := d.srv.gitCredential(ctx, d.srv.workspaceOfService(ctx, dep.ServiceID), cfg.Source.Repo)
+		// Plain HTTP reaches the installation's own network: only through a Git server an
+		// administrator connected and gave this workspace, never to an address a member typed.
+		if strings.HasPrefix(repoURL, "http://") && cred.conn == nil {
+			d.fail(dep, fmt.Errorf("cannot build %s: a plain http:// repository builds only from a Git server connected in Settings → Git and given to this workspace", repoURL))
+			return
+		}
 		req := protocol.BuildRequest{
 			DeploymentID: dep.ID.String(), RepoURL: repoURL, Branch: cfg.Source.Branch, Commit: dep.Source.Commit,
 			RootDir: cfg.Source.RootDir, Builder: cfg.Build.Builder, DockerfilePath: cfg.Build.DockerfilePath,
 			BuildCommand: cfg.Build.BuildCommand, StartCommand: cfg.Deploy.StartCommand, Env: env, Image: image,
-			GitToken: d.srv.tokenForRepo(ctx, d.srv.workspaceOfService(ctx, dep.ServiceID), cfg.Source.Repo),
-			CacheID:  dep.ServiceID.String(),
+			GitToken: cred.token, GitUser: cred.user,
+			CacheID: dep.ServiceID.String(),
 		}
 		var res protocol.BuildResult
 		err := d.srv.hub.RequestOK(ctx, nodeID, protocol.RequestBuild, req, func(lines []protocol.LogLine) {

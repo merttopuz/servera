@@ -12,7 +12,8 @@ import { Input } from '@/components/ui/Input'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
-import { githubAccounts } from '@/lib/githubAccounts'
+import { gitConnectionsKey, githubAccounts } from '@/lib/githubAccounts'
+import { GitServersSection } from './GitServersSection'
 import type { GitHubStatus } from '@/lib/types'
 import { GitHubAccountMark } from '@/components/GitHubAccounts'
 import { CheckboxMark } from '@/components/ui/Checkbox'
@@ -200,6 +201,7 @@ export function GitHubSection() {
         </div>
       )}
 
+      <GitServersSection />
       {status.data && <GitHubAccessCard status={status.data} />}
 
       <ConfirmDialog
@@ -223,7 +225,8 @@ export function GitHubSection() {
  */
 function GitHubAccessCard({ status }: { status: GitHubStatus }) {
   const qc = useQueryClient()
-  const accounts = githubAccounts(status)
+  const connections = useQuery({ queryKey: gitConnectionsKey, queryFn: api.gitConnections })
+  const accounts = githubAccounts(status, connections.data)
   const save = useMutation({
     mutationFn: ({ id, list }: { id: string; list: string[] }) => api.setWorkspaceGitHub(id, list),
     onSuccess: () => qc.invalidateQueries({ queryKey }),
@@ -235,7 +238,8 @@ function GitHubAccessCard({ status }: { status: GitHubStatus }) {
       <div>
         <h3 className="text-[16px] font-semibold tracking-tight">Workspaces</h3>
         <p className="mt-1 text-[13px] text-fg-muted">
-          Which accounts' private repositories each workspace's members can list, build and preview. Public repositories work in every workspace.
+          Whose private repositories each workspace's members can list, build and deploy on every push. Public repositories work in every
+          workspace.
         </p>
       </div>
       <div className="overflow-x-auto rounded-[18px] bg-surface-2/50 shadow-[inset_0_0_0_1px_var(--border)]">

@@ -20,7 +20,7 @@ function ProjectStep() {
       {(
         [
           ['import', <Download key="i" className="size-5" />, 'Import from Railway', 'Every environment, service, variable and domain, with the database data.'],
-          ['new', <FolderPlus key="n" className="size-5" />, 'New project', 'Deploy from a GitHub repository, a Docker image or a database.'],
+          ['new', <FolderPlus key="n" className="size-5" />, 'New project', 'Deploy from a Git repository, a Docker image or a database.'],
         ] as const
       ).map(([hash, icon, title, text]) => (
         <Link

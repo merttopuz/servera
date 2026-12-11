@@ -3,6 +3,8 @@ import { ArrowLeft, Ban, ChevronRight, Container, Ellipsis, ExternalLink, Globe,
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { GitHubMark, ServiceIcon } from '@/components/ServiceIcon'
+import { repoLabel, repoProvider } from '@/lib/github'
+import { GitProviderMark } from '@/components/GitProviderMark'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CodeBlock } from '@/components/ui/CopyField'
@@ -56,12 +58,17 @@ function sourceOf(d: Deployment) {
   const image = d.source.image || d.image || d.config.source.image
   const title = d.source.message?.split('\n')[0] || (d.source.commit ? `Commit ${shortSha(d.source.commit)}` : image || repo || 'Deployment')
   const github = repo && /github\.com|^[\w.-]+\/[\w.-]+$/.test(repo) ? repo.replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '') : ''
+  const provider = repoProvider(repo)
+  // The commit's page on its server, where the address says which kind it is (ADR 0044).
+  const web = !github && repo ? repo.replace(/\.git$/, '') : ''
+  const otherCommit = provider === 'gitlab' ? `${web}/-/commit/` : provider === 'gitea' || provider === 'forgejo' ? `${web}/commit/` : ''
   return {
     title,
-    repo: github || repo || '',
+    provider,
+    repo: github || repoLabel(repo),
     branch: d.source.branch || d.config.source.branch || '',
     sha: d.source.commit ? shortSha(d.source.commit) : '',
-    commitUrl: github && d.source.commit ? `https://github.com/${github}/commit/${d.source.commit}` : '',
+    commitUrl: !d.source.commit ? '' : github ? `https://github.com/${github}/commit/${d.source.commit}` : otherCommit ? otherCommit + d.source.commit : '',
     image: !d.source.commit ? image : '',
     fromRepo: !!(d.source.commit || repo),
   }
@@ -76,7 +83,8 @@ function SourceMark({ d, service, className }: { d: Deployment; service?: Pick<S
   const src = sourceOf(d)
   const [broken, setBroken] = useState(false)
   if (src.fromRepo) {
-    const login = d.source.authorLogin
+    // The author's login is GitHub's: their avatar comes from GitHub only for GitHub's repositories.
+    const login = src.provider === 'github' ? d.source.authorLogin : undefined
     if (login && !broken) {
       return (
         <span className={cn('relative inline-flex size-9 shrink-0', className)} title={d.source.authorName || login}>
@@ -93,7 +101,7 @@ function SourceMark({ d, service, className }: { d: Deployment; service?: Pick<S
         </span>
       )
     }
-    return <GitHubMark className={cn('size-9 shrink-0 text-fg', className)} />
+    return <GitProviderMark provider={src.provider} className={cn('size-9 shrink-0 text-fg', className)} />
   }
   if (service) return <ServiceIcon service={service} source={d.config.source} className={className} />
   return <Container className={cn('size-7 shrink-0 text-fg-muted', className)} />

@@ -55,9 +55,10 @@ const panes: PaneInfo[] = [
   },
   {
     id: 'github',
-    title: 'GitHub',
+    title: 'Git',
     icon: <GitBranch />,
-    summary: 'Build private repositories and deploy on every push, through a GitHub App that belongs to you.',
+    summary:
+      'Build private repositories, deploy on every push and show results beside each commit: through a GitHub App that belongs to you, and GitLab, Gitea or Forgejo with an access token.',
     group: 'installation',
   },
   {

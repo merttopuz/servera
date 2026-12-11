@@ -30,7 +30,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { GitHubMark, ServiceIcon } from '@/components/ServiceIcon'
+import { ServiceIcon } from '@/components/ServiceIcon'
+import { GitProviderMark } from '@/components/GitProviderMark'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CopyButton } from '@/components/ui/CopyButton'
@@ -44,7 +45,7 @@ import { githubReposQuery, useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/cn'
 import { ImageUpdate } from './settings/ImageUpdate'
 import { BranchPicker, RepoPicker } from './settings/SourcePickers'
-import { repoName } from '@/lib/github'
+import { repoLabel, repoName, repoProvider } from '@/lib/github'
 import { bytes, relativeTime } from '@/lib/format'
 import { isTypingTarget } from '@/lib/platform'
 import { presetOf, SCHEDULE_PRESETS } from '@/lib/backupSchedule'
@@ -454,7 +455,7 @@ function SourceSettings({ draft, ctx }: { draft: Draft; ctx: ServicePanelContext
             <div className="inline-flex w-fit rounded-[10px] bg-surface p-0.5" role="radiogroup" aria-label="Source type">
               {(
                 [
-                  ['repo', 'GitHub Repository'],
+                  ['repo', 'Git Repository'],
                   ['image', 'Docker Image'],
                 ] as const
               ).map(([t, l]) => (
@@ -498,10 +499,15 @@ function SourceSettings({ draft, ctx }: { draft: Draft; ctx: ServicePanelContext
           </div>
         ) : (
           <div className="flex items-center gap-3.5 rounded-[14px] bg-surface-2/60 py-3 pr-3 pl-4">
-            {isRepo ? <GitHubMark className="size-7 shrink-0" /> : <ServiceIcon service={ctx.node.service} source={c.source} />}
+            {isRepo ? <GitProviderMark provider={repoProvider(repo)} className="size-7 shrink-0" /> : <ServiceIcon service={ctx.node.service} source={c.source} />}
             {isRepo && repo ? (
-              <a href={`https://github.com/${repo}`} target="_blank" rel="noreferrer noopener" className="min-w-0 flex-1 truncate text-[15px] font-medium hover:underline">
-                {repo}
+              <a
+                href={repoProvider(repo) === 'github' ? `https://github.com/${repo}` : repo.replace(/\.git$/, '')}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="min-w-0 flex-1 truncate text-[15px] font-medium hover:underline"
+              >
+                {repoLabel(repo)}
               </a>
             ) : (
               <span className="min-w-0 flex-1 truncate font-mono text-[14px]">{isRepo ? 'No repository' : c.source.image || 'No image'}</span>
@@ -541,13 +547,14 @@ function SourceSettings({ draft, ctx }: { draft: Draft; ctx: ServicePanelContext
               <div className="flex items-center gap-3 border-t border-border bg-[color-mix(in_srgb,var(--fg)_2%,transparent)] py-2.5 pr-3 pl-4">
                 <Zap className={cn('size-[18px] shrink-0', c.source.autoDeploy ? 'text-fg' : 'text-fg-subtle')} aria-hidden />
                 <p className={cn('min-w-0 flex-1 text-[14px]', !c.source.autoDeploy && 'text-fg-muted')}>
-                  {c.source.autoDeploy ? `Deploys when ${c.source.branch || 'the branch'} is pushed to GitHub` : 'Deploys only when you deploy it'}
+                  {c.source.autoDeploy ? `Deploys when ${c.source.branch || 'the branch'} is pushed` : 'Deploys only when you deploy it'}
                 </p>
                 <Button size="sm" variant="outline" className="bg-transparent" onClick={() => set('source', { autoDeploy: !c.source.autoDeploy })}>
                   {c.source.autoDeploy ? 'Disable' : 'Enable'}
                 </Button>
               </div>
-              {c.source.autoDeploy && (
+              {/* Waiting for CI reads GitHub's checks; other servers' pipelines come later (ADR 0044). */}
+              {c.source.autoDeploy && (repoProvider(repo) === 'github' || c.source.waitForCI) && (
                 <div className="flex items-center gap-3 border-t border-border bg-[color-mix(in_srgb,var(--fg)_2%,transparent)] py-2.5 pr-3 pl-4">
                   <ShieldCheck className={cn('size-[18px] shrink-0', c.source.waitForCI ? 'text-fg' : 'text-fg-subtle')} aria-hidden />
                   <div className="min-w-0 flex-1">

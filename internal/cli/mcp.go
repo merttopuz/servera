@@ -349,7 +349,7 @@ func NewMCPServer() *mcp.Server {
 	type createServiceIn struct {
 		projectIn
 		Name      string            `json:"name,omitempty" jsonschema:"Service name (defaults to the repository or image name)"`
-		Repo      string            `json:"repo,omitempty" jsonschema:"GitHub owner/name or https clone URL"`
+		Repo      string            `json:"repo,omitempty" jsonschema:"GitHub owner/name, or the clone URL of any Git server (GitLab, Gitea, Forgejo)"`
 		Branch    string            `json:"branch,omitempty"`
 		RootDir   string            `json:"rootDir,omitempty" jsonschema:"Monorepo subdirectory"`
 		Image     string            `json:"image,omitempty" jsonschema:"Docker image, e.g. nginx:1.27"`
@@ -377,7 +377,7 @@ func NewMCPServer() *mcp.Server {
 
 	type connectIn struct {
 		serviceIn
-		Repo    string `json:"repo,omitempty" jsonschema:"GitHub owner/name or https clone URL"`
+		Repo    string `json:"repo,omitempty" jsonschema:"GitHub owner/name, or the clone URL of any Git server (GitLab, Gitea, Forgejo)"`
 		Branch  string `json:"branch,omitempty"`
 		RootDir string `json:"rootDir,omitempty"`
 		Image   string `json:"image,omitempty" jsonschema:"Docker image instead of a repository"`

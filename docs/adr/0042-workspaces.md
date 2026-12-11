@@ -78,7 +78,7 @@ user had never exposed. Decided and done:
   footholds below. The administrator makes a workspace and gives it to people as its owners.
 - **GitHub accounts are given to workspaces.** The GitHub App's installations and
   `SERVERA_GITHUB_TOKEN` are the installation's; each workspace may use the accounts the
-  administrator gave it (`github_access`; Settings → GitHub → Workspaces, or ticked when a
+  administrator gave it (`github_access`; Settings → Git → Workspaces, or ticked when a
   workspace is created). Builds, auto-deploys, previews, commit statuses, CI checks and the repository
   pickers all use only those. An upgrade gives every existing workspace every account, as before.
 - **A service never runs another service's build.** Images Servera built (`servera/<service>:<deployment>`)

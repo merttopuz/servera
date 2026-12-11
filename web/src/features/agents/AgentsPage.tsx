@@ -36,7 +36,7 @@ const AGENTS: Array<{ id: string; name: string; command: string; where: string }
 const STDIO = '{ "mcpServers": { "servera": { "command": "servera", "args": ["mcp"] } } }'
 
 const CAPABILITIES: Array<{ icon: LucideIcon; title: string; detail: string }> = [
-  { icon: Rocket, title: 'Deploy', detail: 'A directory, a GitHub repository or a Docker image, with its build and start settings.' },
+  { icon: Rocket, title: 'Deploy', detail: 'A directory, a Git repository or a Docker image, with its build and start settings.' },
   { icon: Database, title: 'Databases', detail: 'Postgres, MySQL, MariaDB, Redis and MongoDB, with backups, restores and versions.' },
   { icon: ScrollText, title: 'Logs', detail: 'Build and runtime logs, and why a deploy failed, so it can fix it.' },
   { icon: Globe, title: 'Domains & variables', detail: 'Custom domains, variables with references, TCP proxies.' },

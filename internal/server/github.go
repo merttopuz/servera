@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -300,19 +301,19 @@ func (s *Server) reachableFromInternet() bool {
 
 // reportStatus posts a deployment's state on its commit (best effort, asynchronous).
 func (s *Server) reportStatus(dep Deployment, state, description string) {
-	// Local installs (e.g. http://servera.localhost) would publish links nobody else can open.
-	if dep.Source.Commit == "" || dep.Config.Source.Type != model.SourceRepo || !s.reachableFromInternet() {
+	if dep.Source.Commit == "" || dep.Config.Source.Type != model.SourceRepo {
 		return
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		owner, name, ok := repoOwner(dep.Config.Source.Repo)
-		if !ok {
+		cred := s.gitCredential(ctx, s.workspaceOfService(ctx, dep.ServiceID), dep.Config.Source.Repo)
+		if cred.token == "" {
 			return
 		}
-		tok := s.tokenForRepo(ctx, s.workspaceOfService(ctx, dep.ServiceID), dep.Config.Source.Repo)
-		if tok == "" {
+		// Local installs (http://servera.localhost) would publish links nobody else can open; a Git
+		// server on a private network shares the installation's network, so its links open there.
+		if !s.reachableFromInternet() && (cred.conn == nil || !privateConn(*cred.conn)) {
 			return
 		}
 		sv, err := s.store.GetService(ctx, dep.ServiceID)
@@ -331,13 +332,24 @@ func (s *Server) reportStatus(dep Deployment, state, description string) {
 			}
 			target = scheme + "://" + ds[0].Hostname
 		}
+		statusContext := fmt.Sprintf("servera/%s (%s)", sv.Slug, env.Name)
+		if cred.conn != nil { // GitLab, Gitea or Forgejo (ADR 0044)
+			if err := cred.conn.setStatus(ctx, cred.repo, dep.Source.Commit, state, truncate(description, 140), target, statusContext); err != nil {
+				s.log.Debug("commit status", "connection", cred.conn.Name, "err", err)
+			}
+			return
+		}
+		owner, name, ok := repoOwner(dep.Config.Source.Repo)
+		if !ok {
+			return
+		}
 		body := map[string]string{
 			"state":       state, // pending | success | failure | error
 			"description": truncate(description, 140),
-			"context":     fmt.Sprintf("servera/%s (%s)", sv.Slug, env.Name),
+			"context":     statusContext,
 			"target_url":  target,
 		}
-		if err := s.github.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/%s/statuses/%s", owner, name, dep.Source.Commit), "Bearer "+tok, body, nil); err != nil {
+		if err := s.github.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/%s/statuses/%s", owner, name, dep.Source.Commit), "Bearer "+cred.token, body, nil); err != nil {
 			s.log.Debug("commit status", "err", err)
 		}
 	}()
@@ -478,7 +490,7 @@ func (s *Server) githubManifestCallback(w http.ResponseWriter, r *http.Request) 
 }
 
 // githubSetup is where GitHub sends the browser after the app was installed or changed. A change
-// made later on GitHub (repository access) carries no state and lands on Settings → GitHub.
+// made later on GitHub (repository access) carries no state and lands on Settings → Git.
 func (s *Server) githubSetup(w http.ResponseWriter, r *http.Request) {
 	_, _ = s.github.installations(r.Context(), true)
 	flow, _ := s.github.takeFlow(r.URL.Query().Get("state"))
@@ -515,7 +527,7 @@ func (c *ghClient) takeFlow(state string) (githubFlow, bool) {
 }
 
 // githubReturn is the page a trip through GitHub comes back to, with its result for the page to
-// show: the welcome step it started from, or Settings → GitHub.
+// show: the welcome step it started from, or Settings → Git.
 func githubReturn(returnTo, result string) string {
 	if returnTo == "welcome" {
 		return "/welcome?step=github&github=" + url.QueryEscape(result)
@@ -554,24 +566,49 @@ func (s *Server) githubRepos(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	insts, err := s.github.installations(r.Context(), false)
+	// GitHub's repositories, then those of the GitLab, Gitea and Forgejo connections the workspace
+	// was given (ADR 0044): one list for the pickers, newest activity first.
+	out, ghErr := s.githubRepoList(r.Context(), grant)
+	conns, err := s.store.ListGitConnections(r.Context())
 	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
+		s.fail(w, err)
 		return
 	}
-	type repo struct {
-		FullName      string    `json:"fullName"`
-		Private       bool      `json:"private"`
-		DefaultBranch string    `json:"defaultBranch"`
-		HTMLURL       string    `json:"htmlUrl"`
-		PushedAt      time.Time `json:"pushedAt"`
+	given := 0
+	for _, c := range conns {
+		if !grant.connection(c) {
+			continue
+		}
+		given++
+		repos, err := c.repos(r.Context())
+		if err != nil {
+			s.log.Warn("git connection: list repositories", "connection", c.Name, "err", err)
+		}
+		out = append(out, repos...)
 	}
-	out := []repo{}
+	if ghErr != nil && given == 0 {
+		writeError(w, http.StatusBadGateway, ghErr.Error())
+		return
+	}
+	if out == nil {
+		out = []gitRepo{}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].PushedAt.After(out[j].PushedAt) })
+	writeJSON(w, http.StatusOK, out)
+}
+
+// githubRepoList lists the repositories of the GitHub App's installations a workspace was given.
+func (s *Server) githubRepoList(ctx context.Context, grant githubGrant) ([]gitRepo, error) {
+	insts, err := s.github.installations(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	out := []gitRepo{}
 	for _, in := range insts {
 		if !grant.account(in.Account) {
 			continue // not given to this workspace
 		}
-		tok, err := s.github.installationToken(r.Context(), in.ID)
+		tok, err := s.github.installationToken(ctx, in.ID)
 		if err != nil {
 			continue
 		}
@@ -585,18 +622,19 @@ func (s *Server) githubRepos(w http.ResponseWriter, r *http.Request) {
 					PushedAt      time.Time `json:"pushed_at"`
 				} `json:"repositories"`
 			}
-			if err := s.github.do(r.Context(), http.MethodGet, fmt.Sprintf("/installation/repositories?per_page=100&page=%d", page), "Bearer "+tok, nil, &res); err != nil {
+			if err := s.github.do(ctx, http.MethodGet, fmt.Sprintf("/installation/repositories?per_page=100&page=%d", page), "Bearer "+tok, nil, &res); err != nil {
 				break
 			}
 			for _, rp := range res.Repositories {
-				out = append(out, repo{FullName: rp.FullName, Private: rp.Private, DefaultBranch: rp.DefaultBranch, HTMLURL: rp.HTMLURL, PushedAt: rp.PushedAt})
+				out = append(out, gitRepo{FullName: rp.FullName, Private: rp.Private, DefaultBranch: rp.DefaultBranch, HTMLURL: rp.HTMLURL,
+					CloneURL: "https://github.com/" + rp.FullName + ".git", PushedAt: rp.PushedAt, Provider: "github", Connection: in.Account})
 			}
 			if len(res.Repositories) < 100 {
 				break
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, out)
+	return out, nil
 }
 
 // ---- webhooks ---------------------------------------------------------------------------------
@@ -612,44 +650,74 @@ func (s *Server) githubBranches(w http.ResponseWriter, r *http.Request) {
 	if s.denyRestricted(w, r) {
 		return
 	}
-	repo := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("repo")), "https://github.com/"), ".git")
-	if !githubRepoRe.MatchString(repo) || strings.Contains(repo, "..") {
-		writeError(w, http.StatusUnprocessableEntity, "repo must be owner/name on GitHub")
-		return
-	}
 	ws, err := s.githubWorkspace(r)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	auth := ""
-	if tok := s.tokenForRepo(r.Context(), ws, repo); tok != "" {
-		auth = "Bearer " + tok
-	}
-	var meta struct {
-		DefaultBranch string `json:"default_branch"`
-		Private       bool   `json:"private"`
-	}
-	if err := s.github.do(r.Context(), http.MethodGet, "/repos/"+repo, auth, nil, &meta); err != nil {
-		writeError(w, http.StatusNotFound, "Servera cannot read this repository: it does not exist, or it is private and the GitHub App has no access to it")
+	def, private, branches, err := s.repoBranches(r.Context(), ws, strings.TrimSpace(r.URL.Query().Get("repo")))
+	if errors.Is(err, errRepoUnreadable) {
+		writeError(w, http.StatusNotFound, err.Error())
 		return
 	}
-	branches := []string{}
-	for page := 1; page <= 5; page++ {
-		var res []struct {
-			Name string `json:"name"`
-		}
-		if err := s.github.do(r.Context(), http.MethodGet, fmt.Sprintf("/repos/%s/branches?per_page=100&page=%d", repo, page), auth, nil, &res); err != nil {
-			break
-		}
-		for _, b := range res {
-			branches = append(branches, b.Name)
-		}
-		if len(res) < 100 {
-			break
-		}
+	if err != nil {
+		s.fail(w, err)
+		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"defaultBranch": meta.DefaultBranch, "private": meta.Private, "branches": branches})
+	writeJSON(w, http.StatusOK, map[string]any{"defaultBranch": def, "private": private, "branches": branches})
+}
+
+var errRepoUnreadable = errors.New("Servera cannot read this repository: it does not exist, or it is private and no connection given to this workspace reaches it")
+
+// repoBranches answers a repository's default branch, whether it is private and its branches: a
+// GitHub repository (owner/name or its URL) through the App, the token or anonymously; any other
+// through the workspace's connection on its host (ADR 0044).
+func (s *Server) repoBranches(ctx context.Context, ws uuid.UUID, repo string) (string, bool, []string, error) {
+	gh := strings.TrimSuffix(strings.TrimPrefix(repo, "https://github.com/"), ".git")
+	if !strings.Contains(repo, "://") || strings.HasPrefix(repo, "https://github.com/") {
+		if !githubRepoRe.MatchString(gh) || strings.Contains(gh, "..") {
+			return "", false, nil, validationError{errors.New("repo must be owner/name on GitHub, or a repository's https URL")}
+		}
+		auth := ""
+		if tok := s.tokenForRepo(ctx, ws, gh); tok != "" {
+			auth = "Bearer " + tok
+		}
+		var meta struct {
+			DefaultBranch string `json:"default_branch"`
+			Private       bool   `json:"private"`
+		}
+		if err := s.github.do(ctx, http.MethodGet, "/repos/"+gh, auth, nil, &meta); err != nil {
+			return "", false, nil, errRepoUnreadable
+		}
+		branches := []string{}
+		for page := 1; page <= 5; page++ {
+			var res []struct {
+				Name string `json:"name"`
+			}
+			if err := s.github.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/branches?per_page=100&page=%d", gh, page), auth, nil, &res); err != nil {
+				break
+			}
+			for _, b := range res {
+				branches = append(branches, b.Name)
+			}
+			if len(res) < 100 {
+				break
+			}
+		}
+		return meta.DefaultBranch, meta.Private, branches, nil
+	}
+	cred := s.gitCredential(ctx, ws, repo)
+	if cred.conn == nil {
+		return "", false, nil, errRepoUnreadable
+	}
+	def, private, branches, err := cred.conn.branches(ctx, cred.repo)
+	if err != nil {
+		return "", false, nil, errRepoUnreadable
+	}
+	if branches == nil {
+		branches = []string{}
+	}
+	return def, private, branches, nil
 }
 
 func (s *Server) githubWebhook(w http.ResponseWriter, r *http.Request) {
@@ -812,6 +880,15 @@ var commitSHARe = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // deployOnPush queues deployments for auto-deploy services tracking repo@branch.
 func (s *Server) deployOnPush(ctx context.Context, fullName, branch, defaultBranch, commit, authorLogin string, changed []string) (int, error) {
+	return s.deployOnPushWhere(ctx, func(repo string) bool {
+		owner, name, ok := repoOwner(repo)
+		return ok && strings.EqualFold(owner+"/"+name, fullName)
+	}, branch, defaultBranch, commit, authorLogin, changed)
+}
+
+// deployOnPushWhere deploys a pushed commit to the services following its branch of a repository
+// that match says is the pushed one: GitHub's by owner/name, a connection's by its path (ADR 0044).
+func (s *Server) deployOnPushWhere(ctx context.Context, match func(repo string) bool, branch, defaultBranch, commit, authorLogin string, changed []string) (int, error) {
 	rows, err := s.store.db.Query(ctx, `SELECT si.service_id, si.environment_id, si.config FROM service_instances si
 		JOIN services s ON s.id=si.service_id AND s.deleted_at IS NULL
 		JOIN environments e ON e.id=si.environment_id AND e.deleted_at IS NULL
@@ -832,8 +909,7 @@ func (s *Server) deployOnPush(ctx context.Context, fullName, branch, defaultBran
 	}
 	n := 0
 	for _, in := range insts {
-		owner, name, ok := repoOwner(in.Config.Source.Repo)
-		if !ok || !strings.EqualFold(owner+"/"+name, fullName) {
+		if !match(in.Config.Source.Repo) {
 			continue
 		}
 		want := in.Config.Source.Branch

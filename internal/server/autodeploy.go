@@ -93,7 +93,13 @@ func (s *Server) checkForNewCommit(ctx context.Context, client *http.Client, in 
 	if err != nil {
 		return
 	}
-	head, err := remoteHead(ctx, client, url, in.Config.Source.Branch, s.tokenForRepo(ctx, s.workspaceOfService(ctx, in.ServiceID), in.Config.Source.Repo))
+	cred := s.gitCredential(ctx, s.workspaceOfService(ctx, in.ServiceID), in.Config.Source.Repo)
+	// A private-network Git server is reached only through the connection the administrator made
+	// for it; any other repository address goes through the guarded client (ADR 0044).
+	if cred.conn != nil {
+		client = cred.conn.httpClient()
+	}
+	head, err := remoteHead(ctx, client, url, in.Config.Source.Branch, cred.user, cred.token)
 	if err != nil {
 		s.log.Debug("auto-deploy: cannot read remote", "repo", in.Config.Source.Repo, "err", err)
 		return
@@ -113,7 +119,14 @@ func (s *Server) checkForNewCommit(ctx context.Context, client *http.Client, in 
 			return
 		}
 		repo := in.Config.Source.Repo
-		if files, ok := compareFiles(ctx, client, repo, s.tokenForRepo(ctx, s.workspaceOfService(ctx, in.ServiceID), repo), last.Source.Commit, head); ok &&
+		var files []string
+		var ok bool
+		if cred.conn != nil {
+			files, ok = cred.conn.compare(ctx, cred.repo, last.Source.Commit, head)
+		} else {
+			files, ok = compareFiles(ctx, client, repo, cred.token, last.Source.Commit, head)
+		}
+		if ok &&
 			!watchPathsMatch(in.Config.Source.WatchPaths, in.Config.Source.RootDir, files) {
 			skippedHeads.Store(key, head)
 			s.log.Info("auto-deploy: no watched file changed", "service", in.ServiceID, "commit", head[:min(7, len(head))])
@@ -191,14 +204,18 @@ func (s *Server) commitAlreadyAttempted(ctx context.Context, serviceID, envID uu
 
 // remoteHead returns the commit a branch points to (the default branch when branch is
 // empty), using one smart-HTTP ref advertisement request.
-func remoteHead(ctx context.Context, client *http.Client, repoURL, branch, token string) (string, error) {
+func remoteHead(ctx context.Context, client *http.Client, repoURL, branch, user, token string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(repoURL, "/")+"/info/refs?service=git-upload-pack", nil)
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("User-Agent", "git/2.47.0 (servera)")
-	if token != "" && strings.HasPrefix(repoURL, "https://github.com/") {
-		req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("x-access-token:"+token)))
+	// The credential was found for this repository's host (gitCredential), so it goes to it alone.
+	if token != "" {
+		if user == "" {
+			user = "x-access-token"
+		}
+		req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(user+":"+token)))
 	}
 	resp, err := client.Do(req)
 	if err != nil {

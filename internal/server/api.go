@@ -214,6 +214,7 @@ func (s *Server) routes() http.Handler {
 		r.Post("/auth/login/two-step", s.loginTwoStep)
 		r.Get("/invites/{token}", s.getInvite) // public: the link is the credential (ADR 0043)
 		r.Post("/invites/{token}/accept", s.acceptInvite)
+		r.Post("/git/{connectionID}/push", s.gitPush) // public: the hook's secret proves the sender (ADR 0044)
 		r.Post("/cli/login", s.cliLoginStart)
 		r.Get("/cli/login/{deviceCode}", s.cliLoginPoll)
 
@@ -270,6 +271,12 @@ func (s *Server) routes() http.Handler {
 			r.Delete("/github", s.githubDisconnect)
 			r.Get("/github/repos", s.githubRepos)
 			r.Get("/github/branches", s.githubBranches)
+			// Every provider's (ADR 0044); the /github paths stay for older clients.
+			r.Get("/git/repos", s.githubRepos)
+			r.Get("/git/branches", s.githubBranches)
+			r.Get("/git/connections", s.listGitConnections)
+			r.Post("/git/connections", s.createGitConnection)
+			r.Delete("/git/connections/{connectionID}", s.deleteGitConnection)
 			r.Post("/settings/control-plane-backups", s.createControlPlaneBackup)
 
 			r.Post("/workspaces", s.createWorkspace)
@@ -1138,6 +1145,9 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if ns.Config.Source.Type == model.SourceRepo {
+		s.kickGitHooks() // a newly followed repository's webhook (ADR 0044)
+	}
 	if ns.Template != "" && ns.Template != bucketTemplate && model.Slugify(ns.Name) != sv.Slug {
 		// The slug was made unique; regenerate references to the right slug.
 		envs, _ := s.store.ListEnvironments(r.Context(), p.ID)
@@ -1326,6 +1336,9 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.UpdateInstanceConfig(r.Context(), sv.ID, env.ID, cfg); err != nil {
 		s.fail(w, err)
 		return
+	}
+	if cfg.Source.Type == model.SourceRepo {
+		s.kickGitHooks() // a repository followed or not any more: its webhook (ADR 0044)
 	}
 	s.audit(r, &sv.ProjectID, "service.config.update", "service", &sv.ID, cfg)
 	writeJSON(w, http.StatusOK, cfg)

@@ -13,12 +13,30 @@ How to write an entry:
 
 ## Unreleased
 
+### Added
+
+- **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
+  access token, their repositories show in the repository picker, private ones build, every push
+  deploys through a webhook Servera adds itself, and each deployment's result shows beside the
+  commit. A server on your own network may use plain HTTP. With several workspaces, each uses the
+  servers the administrator gives it ([guide](docs/guides/git-servers.md)).
+
+### Changed
+
+- Settings → GitHub is now **Settings → Git**, and "From GitHub" in the new-project and service
+  palettes is "Git Repository": a repository's address from any host is accepted there.
+
+### Upgrade notes
+
+- With more than one server, run **Upgrade Servers** after upgrading so every server's agent can
+  build a connected GitLab, Gitea or Forgejo server's private repositories.
+
 ### Fixed
 
 - **The search (⌘K) scrolls again** over the projects page: the dialog's scroll lock cancelled the
   list's own wheel and touch scrolling.
 - **Choosing a workspace's GitHub accounts reads as a choice.** The New Workspace dialog lists the
-  accounts as checkboxes with their kind and reach, Settings → GitHub shows workspaces against
+  accounts as checkboxes with their kind and reach, Settings → Git shows workspaces against
   accounts as a table, and an avatar no longer outgrows its row.
 
 ## v0.1.0-rc.11 (2026-12-11)

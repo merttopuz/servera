@@ -629,6 +629,9 @@ type BuildRequest struct {
 	Env            map[string]string `json:"env"` // available to the build as variables/secrets
 	Image          string            `json:"image"`
 	GitToken       string            `json:"gitToken,omitempty"`
+	// GitUser is the username beside GitToken: x-access-token (GitHub, and the default), oauth2
+	// (GitLab), the token's owner (Gitea, Forgejo) (ADR 0044).
+	GitUser string `json:"gitUser,omitempty"`
 	// CacheID keeps this service's build caches apart from every other service's.
 	CacheID string `json:"cacheId,omitempty"`
 	// ArchiveID, when set, builds from an uploaded source archive (servera up) instead of Git.

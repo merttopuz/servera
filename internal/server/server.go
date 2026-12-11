@@ -50,7 +50,7 @@ type Config struct {
 	// written to DataDir/setup-token while no user exists.
 	SetupToken string
 	// GitHubToken is a static fallback token for private repositories; the GitHub App
-	// (Settings → GitHub) is preferred.
+	// (Settings → Git) is preferred.
 	GitHubToken string
 	// GitHubAPIURL replaces GitHub's API address (tests point it at a fake).
 	GitHubAPIURL string
@@ -185,6 +185,7 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.deployer.run(ctx)
 	go s.runScheduler(ctx)
 	go s.runAutoDeploy(ctx)
+	go s.runGitHooks(ctx)
 	go s.runCIWaiter(ctx)
 	go s.runDomainChecks(ctx)
 	s.recoverMigrations(ctx)

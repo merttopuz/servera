@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { GitHubMark, ServiceIcon } from '@/components/ServiceIcon'
+import { ServiceIcon } from '@/components/ServiceIcon'
 import { MenuContent, MenuItem, MenuRoot, MenuSeparator, MenuTrigger } from '@/components/ui/Menu'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
@@ -30,6 +30,8 @@ import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { keys, useTemplates } from '@/lib/queries'
 import { useGitHubRepos, useWorkspace } from '@/lib/workspace'
+import { repoLabel, repoProvider, repoSource } from '@/lib/github'
+import { GitProviderMark } from '@/components/GitProviderMark'
 import type { CreateServiceInput, Stack } from '@/lib/types'
 import { ImportRailwayDialog } from '../projects/ImportRailwayDialog'
 import { MarkField } from './MarkField'
@@ -38,6 +40,8 @@ import { StackMark } from '@/components/StackMark'
 type View = 'root' | 'repo' | 'database' | 'template' | 'image'
 
 const REPO_URL = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i
+/** Another Git server's repository address: https:// (or http:// on a private network), host and a path. */
+const OTHER_REPO_URL = /^https?:\/\/(?!(?:www\.)?github\.com\/)[^/\s?#]+\/[^\s?#]+\/[^\s?#]+$/i
 const OWNER_NAME = /^[\w.-]+\/[\w.-]+$/
 const IMAGE_REF = /^(?:[a-z0-9.-]+(?::\d+)?\/)?[a-z0-9._/-]+(?::[\w.-]+)?(?:@sha256:[0-9a-f]{64})?$/
 
@@ -173,7 +177,8 @@ function RootView({
   onCompose: () => void
 }) {
   const q = query.trim()
-  const url = REPO_URL.exec(q)?.[1]
+  // GitHub's address or owner/name, or another Git server's repository address (ADR 0044).
+  const url = REPO_URL.exec(q)?.[1] ?? (OTHER_REPO_URL.test(q) ? q.replace(/\/+$/, '') : undefined)
   const ownerName = !url && OWNER_NAME.test(q) ? q : undefined
   const image = !url && q.length > 1 && !q.includes(' ') && IMAGE_REF.test(q) && (q.includes(':') || q.includes('/')) ? q : undefined
   const prose = q.includes(' ') && !url
@@ -186,8 +191,14 @@ function RootView({
       <PaletteInput icon={<Sparkles className="size-4" />} value={query} onChange={setQuery} placeholder="Describe your project, or paste a repository or image" />
       <Command.List className="max-h-[min(60vh,460px)] overflow-y-auto p-1.5">
         {(url || ownerName) && (
-          <Row value={`deploy-repo ${q}`} icon={<GitHubMark className="size-4" />} busy={busy === `repo:${url ?? ownerName}`} onSelect={() => onRepo(url ?? ownerName!)}>
-            Deploy <span className="font-medium">{url ?? ownerName}</span> from GitHub
+          <Row
+            value={`deploy-repo ${q}`}
+            icon={<GitProviderMark provider={repoProvider(url ?? ownerName)} className="size-4" />}
+            busy={busy === `repo:${url ?? ownerName}`}
+            onSelect={() => onRepo(url ?? ownerName!)}
+          >
+            Deploy <span className="font-medium">{repoLabel(url ?? ownerName)}</span>
+            {repoProvider(url ?? ownerName) === 'github' && ' from GitHub'}
           </Row>
         )}
         {image && (
@@ -195,8 +206,8 @@ function RootView({
             Deploy the <span className="font-medium">{image}</span> image
           </Row>
         )}
-        <Row value="github repository repo git source code" icon={<GitHubMark className="size-4" />} more onSelect={() => go('repo', url || ownerName ? '' : q)}>
-          GitHub Repository
+        <Row value="git repository repo github gitlab gitea forgejo source code" icon={<GitProviderMark provider="git" className="size-4" />} more onSelect={() => go('repo', url || ownerName ? '' : q)}>
+          Git Repository
         </Row>
         <Row value="database postgres postgresql mysql mariadb redis valkey mongodb" icon={<Database className="size-4" />} more onSelect={() => go('database')}>
           Database
@@ -252,20 +263,20 @@ function RepoView({ query, setQuery, busy, back, onPick }: ViewProps & { back: (
   const repos = useGitHubRepos()
   const list = useMemo(() => [...(repos.data ?? [])].sort((a, b) => b.pushedAt.localeCompare(a.pushedAt)), [repos.data])
   const q = query.trim()
-  const pasted = REPO_URL.exec(q)?.[1] ?? (q.startsWith('https://') ? q : undefined)
+  const pasted = REPO_URL.exec(q)?.[1] ?? (OTHER_REPO_URL.test(q) ? q.replace(/\/+$/, '') : undefined)
   return (
-    <Command label="GitHub repositories" loop shouldFilter={!pasted}>
-      <PaletteInput back={back} value={query} onChange={setQuery} placeholder="Search repositories, or paste a URL" />
+    <Command label="Repositories" loop shouldFilter={!pasted}>
+      <PaletteInput back={back} value={query} onChange={setQuery} placeholder="Search repositories, or paste an address" />
       <Command.List className="max-h-[min(60vh,460px)] overflow-y-auto p-1.5">
         {pasted && (
-          <Row value={`paste ${q}`} icon={<GitHubMark className="size-4" />} busy={busy === `repo:${pasted}`} onSelect={() => onPick(pasted)}>
-            Deploy <span className="font-medium">{pasted}</span>
+          <Row value={`paste ${q}`} icon={<GitProviderMark provider={repoProvider(pasted)} className="size-4" />} busy={busy === `repo:${pasted}`} onSelect={() => onPick(pasted)}>
+            Deploy <span className="font-medium">{repoLabel(pasted)}</span>
           </Row>
         )}
         <div className="flex items-center gap-2 px-2.5 py-1.5">
           <Link to="/settings" hash="github" className="flex flex-1 items-center gap-2.5 text-[13px] text-fg-muted transition-colors hover:text-fg">
             <Settings2 className="size-4" />
-            Configure GitHub App
+            Git Servers
           </Link>
           <button
             type="button"
@@ -280,19 +291,19 @@ function RepoView({ query, setQuery, busy, back, onPick }: ViewProps & { back: (
           <Note>Loading your repositories…</Note>
         ) : repos.isError ? (
           <Note>
-            No GitHub App yet: <Link to="/settings" hash="github" className="font-medium text-fg underline-offset-2 hover:underline">connect GitHub</Link> to list your
-            repositories, or paste a public repository's URL.
+            No Git server yet: <Link to="/settings" hash="github" className="font-medium text-fg underline-offset-2 hover:underline">connect GitHub, GitLab, Gitea or Forgejo</Link> to
+            list your repositories, or paste a public repository's address.
           </Note>
         ) : (
           <Command.Empty className="px-3 py-6 text-center text-[13px] text-fg-muted">No repository matches “{q}”.</Command.Empty>
         )}
         {list.map((r) => (
           <Row
-            key={r.fullName}
-            value={r.fullName}
-            icon={<GitHubMark className="size-4" />}
-            busy={busy === `repo:${r.fullName}`}
-            onSelect={() => onPick(r.fullName, r.defaultBranch)}
+            key={repoSource(r)}
+            value={`${r.fullName} ${r.connection ?? ''}`}
+            icon={<GitProviderMark provider={r.provider} className="size-4" />}
+            busy={busy === `repo:${repoSource(r)}`}
+            onSelect={() => onPick(repoSource(r), r.defaultBranch)}
             trailing={
               <span className="flex items-center gap-2 text-[11.5px] text-fg-subtle">
                 {r.private && <Lock className="size-3" aria-label="Private" />}

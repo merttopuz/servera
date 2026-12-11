@@ -25,6 +25,9 @@ type githubGrant map[string]bool
 func (g githubGrant) account(login string) bool { return g[githubAll] || g[strings.ToLower(login)] }
 func (g githubGrant) token() bool               { return g[githubAll] || g[githubToken] }
 
+// connection says whether a workspace was given a GitLab, Gitea or Forgejo connection (ADR 0044).
+func (g githubGrant) connection(c GitConnection) bool { return g[githubAll] || g[c.grantName()] }
+
 func (s *Store) GitHubAccess(ctx context.Context, workspaceID uuid.UUID) (githubGrant, error) {
 	rows, err := s.db.Query(ctx, `SELECT account FROM github_access WHERE workspace_id=$1`, workspaceID)
 	if err != nil {
@@ -53,7 +56,7 @@ func (s *Store) SetGitHubAccess(ctx context.Context, workspaceID uuid.UUID, acco
 	})
 }
 
-// AllGitHubAccess lists every workspace's accounts, for Settings → GitHub.
+// AllGitHubAccess lists every workspace's accounts, for Settings → Git.
 func (s *Store) AllGitHubAccess(ctx context.Context) (map[uuid.UUID][]string, error) {
 	rows, err := s.db.Query(ctx, `SELECT a.workspace_id, a.account FROM github_access a JOIN workspaces w ON w.id=a.workspace_id
 		WHERE w.deleted_at IS NULL ORDER BY a.account`)
@@ -78,7 +81,12 @@ func normalizeGitHubAccounts(in []string) ([]string, bool) {
 	out := []string{}
 	for _, a := range in {
 		a = strings.ToLower(strings.TrimSpace(a))
-		if a != githubAll && a != githubToken && !githubLoginRe.MatchString(a) {
+		if kind, id, ok := strings.Cut(a, ":"); ok {
+			// A connection (ADR 0044): gitlab:<id> or gitea:<id>.
+			if _, err := uuid.Parse(id); err != nil || (kind != gitKindGitLab && kind != gitKindGitea) {
+				return nil, false
+			}
+		} else if a != githubAll && a != githubToken && !githubLoginRe.MatchString(a) {
 			return nil, false
 		}
 		if !slices.Contains(out, a) {
@@ -153,6 +161,7 @@ func (s *Server) setWorkspaceGitHub(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, nil, "workspace.github", "workspace", &id, map[string]any{"accounts": accounts})
+	s.kickGitHooks() // a workspace given or no longer given a connection
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -162,7 +171,7 @@ type workspaceGitHub struct {
 	Accounts []string  `json:"accounts"`
 }
 
-// githubAccessList is every workspace with the GitHub accounts it may use, for Settings → GitHub.
+// githubAccessList is every workspace with the GitHub accounts it may use, for Settings → Git.
 func (s *Server) githubAccessList(ctx context.Context) ([]workspaceGitHub, error) {
 	access, err := s.store.AllGitHubAccess(ctx)
 	if err != nil {

@@ -1,11 +1,19 @@
 import { KeyRound } from 'lucide-react'
 import { GitHubAvatar } from '@/components/GitHubAvatar'
+import { GitProviderMark } from '@/components/GitProviderMark'
 import { CheckboxMark } from '@/components/ui/Checkbox'
 import { cn } from '@/lib/cn'
 import type { GitHubAccount } from '@/lib/githubAccounts'
 
 /** An account's mark: its GitHub avatar, or a key for the static token. */
 export function GitHubAccountMark({ account, px = 28 }: { account: GitHubAccount; px?: number }) {
+  if (account.provider) {
+    return (
+      <span style={{ width: px, height: px }} className="flex shrink-0 items-center justify-center rounded-[8px] bg-surface-3 text-fg">
+        <GitProviderMark provider={account.provider} className="size-[55%]" />
+      </span>
+    )
+  }
   if (account.id === '@token') {
     return (
       <span style={{ width: px, height: px }} className="flex shrink-0 items-center justify-center rounded-full bg-surface-3 text-fg-muted">

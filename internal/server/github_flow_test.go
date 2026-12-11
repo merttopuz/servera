@@ -21,7 +21,7 @@ func TestGitHubFlowReturnsWhereItStarted(t *testing.T) {
 	if got := githubReturn(f.returnTo, "error"); got != "/settings?github=error#github" {
 		t.Fatalf("settings flow returns to %q", got)
 	}
-	// No state (a later change on GitHub) or an unknown one: Settings → GitHub.
+	// No state (a later change on GitHub) or an unknown one: Settings → Git.
 	if _, ok := c.takeFlow(""); ok {
 		t.Fatal("an empty state was accepted")
 	}

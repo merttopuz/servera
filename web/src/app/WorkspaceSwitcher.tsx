@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
 import { api, errorMessage } from '@/lib/api'
-import { githubAccounts } from '@/lib/githubAccounts'
+import { gitConnectionsKey, githubAccounts } from '@/lib/githubAccounts'
 import { cn } from '@/lib/cn'
 import { keys, useIsAdmin, useProjects } from '@/lib/queries'
 import type { Workspace } from '@/lib/types'
@@ -128,7 +128,8 @@ export function WorkspaceSwitcher() {
  */
 function NewWorkspaceForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (ws: Workspace) => Promise<void> }) {
   const github = useQuery({ queryKey: ['settings', 'github'], queryFn: api.github, staleTime: 30_000 })
-  const accounts = githubAccounts(github.data)
+  const connections = useQuery({ queryKey: gitConnectionsKey, queryFn: api.gitConnections, staleTime: 30_000 })
+  const accounts = githubAccounts(github.data, connections.data)
   const [name, setName] = useState('')
   const [off, setOff] = useState<string[]>([])
   const create = useMutation({
@@ -152,9 +153,9 @@ function NewWorkspaceForm({ onCancel, onCreated }: { onCancel: () => void; onCre
       {accounts.length > 0 && (
         <div className="flex flex-col gap-2.5">
           <div>
-            <p className="text-[13px] font-medium">GitHub accounts</p>
+            <p className="text-[13px] font-medium">Git accounts</p>
             <p className="mt-0.5 text-[12.5px] text-fg-muted">
-              Members of this workspace can deploy the private repositories of the ticked accounts. Change it later in Settings → GitHub.
+              Members of this workspace can deploy the private repositories of the ticked accounts. Change it later in Settings → Git.
             </p>
           </div>
           <GitHubAccountChecklist

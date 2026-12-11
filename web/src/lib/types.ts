@@ -1022,12 +1022,32 @@ export interface Stack {
   services: Array<{ ref: string; name: string; image?: string; database?: string; version?: string; port?: number; domain?: boolean }>
 }
 
+/** A repository in the pickers: GitHub's, or a GitLab, Gitea or Forgejo connection's (ADR 0044). */
 export interface GitHubRepo {
   fullName: string
   private: boolean
   defaultBranch: string
   htmlUrl: string
   pushedAt: string
+  cloneUrl?: string
+  provider?: 'github' | 'gitlab' | 'gitea' | 'forgejo'
+  /** The connection's name (or GitHub account) it is listed through. */
+  connection?: string
+}
+
+/** A GitLab, Gitea or Forgejo the installation reaches with an access token (ADR 0044). */
+export interface GitConnection {
+  id: UUID
+  kind: 'gitlab' | 'gitea'
+  flavor?: 'forgejo'
+  name: string
+  baseUrl: string
+  account: string
+  createdAt: ISODate
+  /** Plain HTTP to a Git server on a private network. */
+  insecure: boolean
+  /** Why the last webhook could not be made; its repositories are polled instead. */
+  hookError?: string
 }
 
 /** An environment's S3 bucket of a bucket service (credentials only for members). */

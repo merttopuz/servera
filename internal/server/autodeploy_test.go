@@ -39,11 +39,11 @@ func TestRemoteHeadLive(t *testing.T) {
 	if os.Getenv("SERVERA_NET_TESTS") == "" {
 		t.Skip("set SERVERA_NET_TESTS=1 to run network tests")
 	}
-	sha, err := remoteHead(context.Background(), &http.Client{Timeout: 20 * time.Second}, "https://github.com/railwayapp/railpack.git", "", "")
+	sha, err := remoteHead(context.Background(), &http.Client{Timeout: 20 * time.Second}, "https://github.com/railwayapp/railpack.git", "", "", "")
 	if err != nil || len(sha) != 40 {
 		t.Fatalf("default branch head: %q %v", sha, err)
 	}
-	tag, err := remoteHead(context.Background(), &http.Client{Timeout: 20 * time.Second}, "https://github.com/railwayapp/railpack.git", "v0.45.0", "")
+	tag, err := remoteHead(context.Background(), &http.Client{Timeout: 20 * time.Second}, "https://github.com/railwayapp/railpack.git", "v0.45.0", "", "")
 	if err != nil || len(tag) != 40 {
 		t.Fatalf("tag head: %q %v", tag, err)
 	}

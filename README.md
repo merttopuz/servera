@@ -71,7 +71,7 @@ http://servera.localhost ([local development](docs/guides/local-development.md))
   [Import from Railway](docs/guides/import-from-railway.md) · [Upgrading](docs/guides/upgrading.md)
 - Deploying: [Starting a project](docs/guides/new-project.md) · [Builds](docs/guides/builds.md) · [Images and updates](docs/guides/images.md) · [Variables](docs/guides/variables.md) · [Languages](docs/guides/languages.md) ·
   [Domains](docs/guides/domains.md) · [TCP proxies](docs/guides/tcp-proxy.md) ·
-  [Config as code](docs/guides/config-as-code.md) · [GitHub](docs/guides/github.md) · [Pull request previews](docs/guides/previews.md)
+  [Config as code](docs/guides/config-as-code.md) · [GitHub](docs/guides/github.md) · [GitLab, Gitea and Forgejo](docs/guides/git-servers.md) · [Pull request previews](docs/guides/previews.md)
 - Data: [Databases](docs/guides/databases.md) · [High availability](docs/guides/high-availability.md) · [Backups and point-in-time recovery](docs/guides/backups.md) ·
   [Disaster recovery](docs/guides/disaster-recovery.md) · [Database passwords](docs/guides/database-passwords.md) ·
   [Buckets](docs/guides/buckets.md) · [Disks and RAID](docs/guides/disks.md)

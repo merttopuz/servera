@@ -63,8 +63,9 @@ stays with the workspace it happened in.
 
 ## GitHub
 
-The GitHub App and `SERVERA_GITHUB_TOKEN` are the installation's. Each workspace uses the GitHub
-accounts the administrator gave it, in Settings → GitHub → **Workspaces** (one click per account and
+The GitHub App, `SERVERA_GITHUB_TOKEN` and the GitLab, Gitea and Forgejo servers connected in
+Settings → Git ([guide](git-servers.md)) are the installation's. Each workspace uses the accounts
+and servers the administrator gave it, in Settings → Git → **Workspaces** (one click per account and
 workspace) or when creating it: its members list, build, preview and auto-deploy the private
 repositories of those accounts, and no others. Public repositories work in every workspace.
 

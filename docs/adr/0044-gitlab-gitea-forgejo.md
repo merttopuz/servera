@@ -29,8 +29,9 @@ or scoped to a group or organization.
    a company GitLab). The token is sealed like every secret ([ADR 0008](0008-control-plane-state.md))
    and checked when saved: the connection records whose token it is and what it reaches.
 2. **Connections are given to workspaces**, as GitHub accounts are (ADR 0042): `github_access`
-   becomes `git_access` with accounts named `github:<login>`, `github:@token`, `gitlab:<connection>`
-   and `gitea:<connection>`, and `*` for all. An upgrade keeps every existing grant.
+   holds them as `gitlab:<connection>` and `gitea:<connection>` beside the GitHub logins, `@token`
+   and `*` (every account and connection). The table keeps its name and rows, so the release before
+   runs on the new schema.
 3. **A repository belongs to the connection on its host** that can read it: the service's clone
    URL's host picks the connections of that address, the first given to the project's workspace
    that reaches the repository lends its token. Nothing about a service's configuration changes:
@@ -52,7 +53,9 @@ or scoped to a group or organization.
    private address (loopback, RFC 1918, link-local, unique local) or a name under `.lan`, `.local`,
    `.home.arpa` or `.internal`; there the token and the clone travel unencrypted on that network,
    and the dashboard says so. Every other address is HTTPS, and builds keep refusing any other
-   protocol.
+   protocol. A plain-HTTP repository builds only through such a connection given to the service's
+   workspace: an `http://` address a member types without one is refused before any clone, so
+   the build never becomes a way into the installation's own network.
 6. **Not in this step:** merge/pull request previews and waiting for CI on GitLab and Gitea (they
    need the providers' pipeline and comment APIs, and come next), OAuth sign-in instead of tokens,
    and Bitbucket.
@@ -69,7 +72,7 @@ or scoped to a group or organization.
 
 ## Consequences
 
-- A migration adds `git_connections` and renames the access table, keeping its rows.
+- A migration adds `git_connections` and `git_hooks`; `github_access` is unchanged in shape.
 - The GitHub code moves behind a provider interface (repositories, branches, head, compare, status,
   webhook); GitHub's App stays as it is.
 - Dev and CI run a real Gitea and Forgejo for end-to-end tests; GitLab's API is tested against a

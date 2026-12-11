@@ -200,7 +200,7 @@ export function ProjectCanvas({
           <div className="pointer-events-auto flex max-w-sm flex-col items-center px-8 py-10 text-center animate-rise">
             <h2 className="text-[22px] font-semibold">This project is empty</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-fg-muted">
-              Add an app from GitHub or a container image, a database, or a bucket. It deploys as soon as you add it.
+              Add an app from a Git repository or a container image, a database, or a bucket. It deploys as soon as you add it.
             </p>
             <Button variant="primary" className="mt-6" icon={<Plus className="size-4" />} onClick={onCreate}>
               Add to Project

@@ -164,8 +164,9 @@ loses data. The release candidates move toward it on four tracks; 1.0 ships when
 - ○ A short demo of the first deploy, from install to a running app
 
 **Breadth**
-- ○ GitLab and Gitea/Forgejo as well as GitHub: deploys on push, pull request previews, the
-  repository picker (today public repositories of any host build, but only GitHub is integrated)
+- ✅ GitLab and Gitea/Forgejo as well as GitHub: the repository picker, private builds, deploys on
+  push and commit statuses ([guide](guides/git-servers.md), [ADR 0044](adr/0044-gitlab-gitea-forgejo.md))
+- ○ Merge request previews and Wait for CI on GitLab, Gitea and Forgejo
 - ○ 25 or more templates, most from contributors ([templates/README.md](../templates/README.md))
 - ○ Sign-in through an identity provider (OIDC) for teams
 

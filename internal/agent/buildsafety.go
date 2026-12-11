@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/tayfunerbilen/servera/internal/model"
 	"github.com/tayfunerbilen/servera/internal/protocol"
 )
 
@@ -58,15 +59,22 @@ func containedPath(root, rel string) (string, error) {
 	return real, nil
 }
 
-// gitAuthArgs are the git -c options for a build checkout: only HTTPS remotes, for the
-// repository and its submodules (no file://, ssh or ext:: submodule URLs that would reach the
-// node itself), and the credential only for the repository owner's namespace on its host,
-// never for a submodule hosted elsewhere.
+// gitAuthArgs are the git -c options for a build checkout: only HTTPS remotes (and plain HTTP to a
+// Git server on a private network, ADR 0044), for the repository and its submodules (no file://,
+// ssh or ext:: submodule URLs that would reach the node itself), and the credential only for the
+// repository owner's namespace on its host, never for a submodule hosted elsewhere.
 func gitAuthArgs(req protocol.BuildRequest) []string {
 	args := []string{"-c", "protocol.allow=never", "-c", "protocol.https.allow=always"}
+	if u, err := url.Parse(req.RepoURL); err == nil && u.Scheme == "http" && model.PrivateGitHost(u.Hostname()) {
+		args = append(args, "-c", "protocol.http.allow=always")
+	}
 	if req.GitToken != "" {
 		if scope, ok := credentialScope(req.RepoURL); ok {
-			cred := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + req.GitToken))
+			user := req.GitUser
+			if user == "" {
+				user = "x-access-token"
+			}
+			cred := base64.StdEncoding.EncodeToString([]byte(user + ":" + req.GitToken))
 			args = append(args, "-c", "http."+scope+".extraHeader=Authorization: Basic "+cred)
 		}
 	}
@@ -74,17 +82,21 @@ func gitAuthArgs(req protocol.BuildRequest) []string {
 }
 
 // credentialScope returns the URL prefix a Git credential for repoURL may be sent to: the
-// repository owner's namespace on the same HTTPS host (https://github.com/owner/).
+// repository owner's namespace on the same host (https://github.com/owner/), over HTTPS, or over
+// HTTP to a Git server on a private network.
 func credentialScope(repoURL string) (string, bool) {
 	u, err := url.Parse(repoURL)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+	if err != nil || u.Host == "" || u.User != nil {
+		return "", false
+	}
+	if u.Scheme != "https" && (u.Scheme != "http" || !model.PrivateGitHost(u.Hostname())) {
 		return "", false
 	}
 	owner, _, _ := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
 	if owner == "" {
 		return "", false
 	}
-	return "https://" + u.Host + "/" + owner + "/", true
+	return u.Scheme + "://" + u.Host + "/" + owner + "/", true
 }
 
 // cacheScope keeps build caches apart per service, so one service's build can neither read
