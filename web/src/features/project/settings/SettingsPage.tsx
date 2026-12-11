@@ -91,7 +91,9 @@ export function SettingsPage() {
           </button>
         ))}
       </nav>
-      <div className="h-full min-w-0 flex-1 overflow-y-auto">
+      {/* The gutter is kept on every section, so a long one (Environments, Tokens) does not narrow
+          the page by a scrollbar's width and move it sideways, as in Settings. */}
+      <div className="h-full min-w-0 flex-1 overflow-y-auto scrollbar-gutter-stable">
         <div key={section} className="mx-auto max-w-[820px] px-12 pt-12 pb-20 animate-rise">
           {body}
         </div>
