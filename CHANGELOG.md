@@ -20,6 +20,12 @@ How to write an entry:
 - **NocoDB template.** Spreadsheet views, forms and an API over your tables, in one step: NocoDB on
   Postgres, with its first admin created at start.
 
+### Changed
+
+- **A server is sent what to run only when it changed.** The control plane used to send every server
+  its full desired state every 15 seconds; it now sends it when something differs, and to several
+  servers at once, so one slow server no longer holds the others' updates back.
+
 ## v0.1.0-rc.10 (2026-12-11)
 
 ### Added
