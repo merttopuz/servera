@@ -24,6 +24,40 @@ export interface Workspace {
   logo?: string
 }
 
+export type Role = 'owner' | 'admin' | 'member' | 'viewer'
+
+/** A member of a workspace (ADR 0043). */
+export interface Member {
+  userId: UUID
+  name: string
+  email: string
+  role: Role
+  joinedAt: ISODate
+}
+
+/** A pending invitation to a workspace. */
+export interface Invite {
+  id: UUID
+  workspaceId: UUID
+  email: string
+  role: Role
+  invitedBy?: string
+  createdAt: ISODate
+  expiresAt: ISODate
+}
+
+/** What the invitation page shows before anyone signs in. */
+export interface Invitation {
+  workspace: string
+  email: string
+  role: Role
+  invitedBy: string
+  state: 'pending' | 'accepted' | 'revoked' | 'expired'
+  expiresAt: ISODate
+  /** An account with the invited address exists. */
+  account: boolean
+}
+
 export interface Me {
   user: User
   workspaces: Workspace[]

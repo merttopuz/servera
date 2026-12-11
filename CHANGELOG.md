@@ -26,6 +26,11 @@ How to write an entry:
 - **Workspaces.** The workspace's name in the bar is a menu: switch workspaces, make one, rename or
   delete one, give one a logo, and move a project between them from its settings. Someone with one
   workspace sees only its name, as before ([guide](docs/guides/workspaces.md), [ADR 0042](docs/adr/0042-workspaces.md)).
+- **Invite people to a workspace.** Owners and admins invite an email address with a role; the
+  invitation is a link (emailed too when SMTP is set up) that makes the account or adds the
+  workspace to it. Members, roles and pending invitations are in workspace settings, and everyone
+  has their own account settings ([guide](docs/guides/workspaces.md#members-and-invitations),
+  [ADR 0043](docs/adr/0043-workspace-members-and-invitations.md)).
 - **The template palette has categories.** Templates are grouped by category, and a menu beside the
   search shows one.
 

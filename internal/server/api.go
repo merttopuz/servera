@@ -207,6 +207,8 @@ func (s *Server) routes() http.Handler {
 		r.Post("/auth/login", s.login)
 		r.Post("/auth/logout", s.logout)
 		r.Post("/auth/login/two-step", s.loginTwoStep)
+		r.Get("/invites/{token}", s.getInvite) // public: the link is the credential (ADR 0043)
+		r.Post("/invites/{token}/accept", s.acceptInvite)
 		r.Post("/cli/login", s.cliLoginStart)
 		r.Get("/cli/login/{deviceCode}", s.cliLoginPoll)
 
@@ -271,6 +273,11 @@ func (s *Server) routes() http.Handler {
 			r.Get("/workspaces/{workspaceID}/logo", s.workspaceLogo)
 			r.Put("/workspaces/{workspaceID}/logo", s.setWorkspaceLogo)
 			r.Delete("/workspaces/{workspaceID}/logo", s.deleteWorkspaceLogo)
+			r.Get("/workspaces/{workspaceID}/members", s.listMembers)
+			r.Patch("/workspaces/{workspaceID}/members/{userID}", s.setMemberRole)
+			r.Delete("/workspaces/{workspaceID}/members/{userID}", s.removeMember)
+			r.Post("/workspaces/{workspaceID}/invites", s.createInvite)
+			r.Delete("/workspaces/{workspaceID}/invites/{inviteID}", s.revokeInvite)
 
 			r.Get("/projects", s.listProjects)
 			r.Post("/projects", s.createProject)

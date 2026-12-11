@@ -12,6 +12,7 @@ import { meQuery, setupQuery } from '@/lib/queries'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { SetupPage } from '@/features/auth/SetupPage'
 import { CliLoginPage } from '@/features/auth/CliLoginPage'
+import { InvitePage } from '@/features/auth/InvitePage'
 import { WelcomePage } from '@/features/welcome/WelcomePage'
 import { WELCOME_STEPS, type WelcomeStep } from '@/features/welcome/steps'
 import { NodesPage } from '@/features/nodes/NodesPage'
@@ -73,6 +74,16 @@ const cliLoginRoute = createRoute({
     }
   },
   component: CliLoginPage,
+})
+
+// Joining a workspace from an invitation link (ADR 0043): public, outside the app shell.
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/invite/$token',
+  component: function Invite() {
+    const { token } = inviteRoute.useParams()
+    return <InvitePage token={token} />
+  },
 })
 
 // The steps after creating the owner (features/welcome). Signed in, outside the app shell.
@@ -234,6 +245,7 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
   cliLoginRoute,
+  inviteRoute,
   welcomeRoute,
   appRoute.addChildren([
     projectsRoute,

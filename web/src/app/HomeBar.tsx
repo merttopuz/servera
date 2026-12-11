@@ -44,9 +44,8 @@ export function HomeBar({ onShortcuts, onNewProject, onImport }: { onShortcuts: 
     { to: '/', label: 'Projects', active: path === '/' },
     { to: '/nodes', label: 'Servers', active: path.startsWith('/nodes') },
     { to: '/agents', label: 'Agents', active: path.startsWith('/agents'), ai: true },
-    ...(isOwner
-      ? [{ to: '/settings' as const, label: 'Settings', active: path.startsWith('/settings'), hash: update ? 'updates' : undefined, note: update && `Servera ${update} is available` }]
-      : []),
+    // Everyone has account settings (ADR 0043); the installation's panes are the administrator's.
+    { to: '/settings', label: 'Settings', active: path.startsWith('/settings'), hash: update ? 'updates' : undefined, note: update ? `Servera ${update} is available` : undefined },
   ]
 
   return (

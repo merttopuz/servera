@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
+import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '@/components/ui/Tabs'
+import { MembersPane } from './MembersPane'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { keys, useProjects } from '@/lib/queries'
@@ -26,7 +28,6 @@ export function WorkspaceSwitcher() {
   // Logos only where there are some: a list without any shows names alone, no placeholders.
   const anyLogo = workspaces.some((w) => w.logo)
   const count = (id: string) => (projects.data ?? []).filter((p) => p.workspaceId === id).length
-  const canRename = current?.role === 'owner' || current?.role === 'admin'
   // Deleting is offered for an empty workspace the user owns, and never for their last one.
   const canDelete = current?.role === 'owner' && workspaces.length > 1 && projects.isSuccess && count(current.id) === 0
   const refresh = () => qc.invalidateQueries({ queryKey: keys.me })
@@ -97,16 +98,13 @@ export function WorkspaceSwitcher() {
               </span>
               New Workspace
             </DM.Item>
-            {(canRename || canDelete) && (
-              <div className="mt-1 flex gap-1 px-1 pb-0.5">
-                {canRename && (
+            <div className="mt-1 flex gap-1 px-1 pb-0.5">
                   <DM.Item
                     onSelect={() => setDialog('settings')}
                     className="flex h-8 flex-1 cursor-default items-center justify-center gap-1.5 rounded-[9px] text-[12.5px] text-fg-muted outline-none select-none data-[highlighted]:bg-surface-3/80 data-[highlighted]:text-fg"
                   >
                     <Settings2 className="size-3.5" /> Settings
                   </DM.Item>
-                )}
                 {canDelete && (
                   <DM.Item
                     onSelect={() => setDialog('delete')}
@@ -115,8 +113,7 @@ export function WorkspaceSwitcher() {
                     <Trash2 className="size-3.5" /> Delete
                   </DM.Item>
                 )}
-              </div>
-            )}
+            </div>
           </DM.Content>
         </DM.Portal>
       </DM.Root>
@@ -234,25 +231,37 @@ async function squareLogo(file: File): Promise<Blob> {
   }
 }
 
-/** The current workspace's name and logo. */
+/** The current workspace's settings: its name and logo (owners and admins), and its members. */
 function WorkspaceSettings({ open, onClose, workspace, onChanged }: { open: boolean; onClose: () => void; workspace: Workspace; onChanged: () => Promise<unknown> }) {
+  const canManage = workspace.role === 'owner' || workspace.role === 'admin'
   return (
     <DialogRoot open={open} onOpenChange={(o) => !o && onClose()}>
       {open && (
-        <DialogContent title="Workspace Settings">
-          <div className="flex flex-col gap-6">
-            <LogoField workspace={workspace} onChanged={onChanged} />
-            <NameForm
-              initial={workspace.name}
-              submit="Save"
-              onCancel={onClose}
-              onSubmit={async (name) => {
-                await api.renameWorkspace(workspace.id, name)
-                await onChanged()
-                onClose()
-              }}
-            />
-          </div>
+        <DialogContent title={workspace.name} size="lg">
+          <TabsRoot defaultValue={canManage ? 'general' : 'members'}>
+            <TabsList label="Workspace settings" className="mb-5">
+              {canManage && <TabsTrigger value="general">General</TabsTrigger>}
+              <TabsTrigger value="members">Members</TabsTrigger>
+            </TabsList>
+            {canManage && (
+              <TabsContent value="general" className="flex flex-col gap-6 outline-none">
+                <LogoField workspace={workspace} onChanged={onChanged} />
+                <NameForm
+                  initial={workspace.name}
+                  submit="Save"
+                  onCancel={onClose}
+                  onSubmit={async (name) => {
+                    await api.renameWorkspace(workspace.id, name)
+                    await onChanged()
+                    onClose()
+                  }}
+                />
+              </TabsContent>
+            )}
+            <TabsContent value="members" className="outline-none">
+              <MembersPane workspace={workspace} onLeft={onClose} />
+            </TabsContent>
+          </TabsRoot>
         </DialogContent>
       )}
     </DialogRoot>

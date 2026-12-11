@@ -3,6 +3,10 @@
 import type { References } from './references'
 import type {
   AccountSecurity,
+  Invitation,
+  Invite,
+  Member,
+  Role,
   Workspace,
   PreviewSettings,
   ProjectPreviews,
@@ -232,6 +236,16 @@ export const api = {
   deleteWorkspace: (id: UUID) => request<void>('DELETE', `/workspaces/${id}`),
   setWorkspaceLogo: (id: UUID, png: Blob) => request<void>('PUT', `/workspaces/${id}/logo`, { blob: png }),
   deleteWorkspaceLogo: (id: UUID) => request<void>('DELETE', `/workspaces/${id}/logo`),
+  // members and invitations (ADR 0043)
+  members: (id: UUID) => request<{ members: Member[]; invites: Invite[] }>('GET', `/workspaces/${id}/members`),
+  setMemberRole: (id: UUID, userId: UUID, role: Role) => request<void>('PATCH', `/workspaces/${id}/members/${userId}`, { body: { role } }),
+  removeMember: (id: UUID, userId: UUID) => request<void>('DELETE', `/workspaces/${id}/members/${userId}`),
+  createInvite: (id: UUID, email: string, role: Role) =>
+    request<{ invite: Invite; token: string; emailed: boolean; emailError?: string }>('POST', `/workspaces/${id}/invites`, { body: { email, role } }),
+  revokeInvite: (id: UUID, inviteId: UUID) => request<void>('DELETE', `/workspaces/${id}/invites/${inviteId}`),
+  invitation: (token: string) => request<Invitation>('GET', `/invites/${encodeURIComponent(token)}`),
+  acceptInvitation: (token: string, input?: { name: string; password: string }) =>
+    request<{ workspaceId: UUID }>('POST', `/invites/${encodeURIComponent(token)}/accept`, { body: input ?? {} }),
   project: (id: UUID) => request<ProjectDetail>('GET', `/projects/${id}`),
   updateProject: (id: UUID, input: { name?: string; description?: string }) =>
     request<Project>('PATCH', `/projects/${id}`, { body: input }),

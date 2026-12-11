@@ -1,9 +1,10 @@
 # Workspaces
 
-A workspace holds projects. An installation starts with one, **Personal**, and someone who works
-alone never needs another: nothing asks for one. Make more to keep things apart (work, side
-projects, experiments), or, once members and invitations come, one per team or client
-([ADR 0042](../adr/0042-workspaces.md)).
+A workspace holds projects and the people who work on them. An installation starts with one,
+**Personal**, and someone who works alone never needs another or anyone in it: nothing asks. Make
+more to keep things apart (work, side projects, experiments), and invite people to a workspace to
+work on it together, one per team or client ([ADR 0042](../adr/0042-workspaces.md),
+[ADR 0043](../adr/0043-workspace-members-and-invitations.md)).
 
 ## Switching, making, renaming
 
@@ -11,7 +12,7 @@ The workspace's name in the bar is a menu:
 
 - the workspaces you are in, each with its number of projects; pick one to switch to it;
 - **New Workspace…** makes one, which you own, and switches to it;
-- **Settings** (its owner or an admin): its name and its logo;
+- **Settings**: its name and logo (owners and admins), and its **Members**;
 - **Delete**, offered for an empty workspace you own; your last workspace stays.
 
 A workspace can have a **logo**, shown next to its name in the bar and the menu; without one, the
@@ -23,6 +24,33 @@ The dashboard remembers the workspace you chose, per browser. The projects page 
 and a new project, a Compose import or an import from Railway goes into it. Opening a project, from
 search or a link, switches to the project's workspace. Search (⌘K) and the status in the bar cover
 every workspace.
+
+## Members and invitations
+
+Workspace settings → **Members** lists who is in the workspace and with which role:
+
+| Role | Can |
+| --- | --- |
+| Viewer | See projects, deployments, logs and metrics. |
+| Member | Also deploy, and change services, variables and domains. |
+| Admin | Also invite people, change roles (not owners'), change settings and delete projects. |
+| Owner | Everything, including owners, and deleting the workspace. |
+
+To invite someone, an owner or admin enters their email address and a role. The invitation is a
+link, shown to copy and send however you like; when SMTP is set up (Settings → Notifications),
+Servera emails it too. It works for 7 days, once, and only for that address:
+
+- with no account for the address, the link asks for a name and a password, and the new account
+  (which does not administer the installation) is signed in, already in the workspace;
+- with one, it asks to sign in, and the workspace is added to that account.
+
+Pending invitations are listed with the members and can be revoked. Owners and admins change roles
+and remove people; only an owner makes or unmakes an owner, and a workspace always keeps one.
+Anyone else can leave a workspace from the same list. There is no open sign-up: an account comes
+from setup or an invitation.
+
+Everyone has their own **Settings → Account** (password, two-step sign-in, sessions) and
+**API Tokens**, which reach the workspaces they are in, with their role there.
 
 ## Moving a project
 
@@ -45,5 +73,9 @@ project called `api`, in any workspace, gets the slug `api-2`.
 
 `servera up --new --workspace "Side projects"` creates a project in a workspace, links the directory
 and deploys it, and the MCP server's `list-workspaces` tool lists yours. The API: `POST /api/v1/workspaces`,
-`PATCH /api/v1/workspaces/{id}`, `DELETE /api/v1/workspaces/{id}` and
-`POST /api/v1/projects/{id}/move` with `{"workspaceId": "…"}`.
+`PATCH /api/v1/workspaces/{id}`, `DELETE /api/v1/workspaces/{id}`,
+`POST /api/v1/projects/{id}/move` with `{"workspaceId": "…"}`, and for members
+`GET /api/v1/workspaces/{id}/members`, `POST /api/v1/workspaces/{id}/invites` with
+`{"email": "…", "role": "member"}` (its answer holds the link's secret, once),
+`PATCH`/`DELETE /api/v1/workspaces/{id}/members/{userId}` and
+`DELETE /api/v1/workspaces/{id}/invites/{inviteId}`.
