@@ -101,7 +101,9 @@ export function SettingsPage() {
   ]
 
   return (
-    <div className="h-full overflow-y-auto">
+    // The gutter is reserved even when a pane fits, so switching to a long pane (Backups, Account)
+    // does not narrow the page by a scrollbar's width and shift it sideways.
+    <div className="h-full overflow-y-auto scrollbar-gutter-stable">
       <div className="mx-auto grid max-w-[1240px] grid-cols-[210px_minmax(0,1fr)] gap-14 px-10 pt-8 pb-24">
         <nav aria-label="Settings" className="sticky top-8 self-start">
           <h1 className="sr-only">Settings</h1>
