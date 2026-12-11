@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"sync"
 
@@ -137,10 +138,20 @@ func loadStack(fsys fs.FS, key string) (Stack, error) {
 	if err != nil {
 		return Stack{}, err
 	}
-	// The apps first, then their databases, as the listing names them.
-	for _, managed := range []bool{false, true} {
+	// The apps on a domain first (the first is the app people open), then private ones such as a
+	// model server, then their databases, as the listing names them.
+	rank := func(sv compose.Service) int {
+		switch {
+		case sv.Managed:
+			return 2
+		case sv.Public != "domain":
+			return 1
+		}
+		return 0
+	}
+	for r := range 3 {
 		for _, sv := range plan.Services {
-			if sv.Managed != managed {
+			if rank(sv) != r {
 				continue
 			}
 			name := sv.Title
@@ -266,13 +277,19 @@ func (s *Server) createStack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, &p.ID, "stack.create", "project", &p.ID, map[string]string{"stack": st.Key})
-	out := make([]Service, 0, len(created))
-	for _, managed := range []bool{false, true} {
-		for _, sv := range created {
-			if (sv.Kind == "database") == managed {
-				out = append(out, sv)
+	// In the template's own order: the app on its domain first, then private apps, then databases.
+	out := slices.Clone(created)
+	at := func(sv Service) int {
+		for i, ss := range st.Services {
+			if ss.Name == sv.Name {
+				return i
 			}
 		}
+		if sv.Kind == "database" {
+			return len(st.Services) + 1
+		}
+		return len(st.Services)
 	}
+	slices.SortStableFunc(out, func(a, b Service) int { return at(a) - at(b) })
 	writeJSON(w, http.StatusCreated, out)
 }
