@@ -1,0 +1,50 @@
+# Healthchecks with its Postgres. A Servera template (templates/README.md); `docker compose up` runs
+# it too. Sign-up starts closed, as signing up needs an email server: sign in as admin@example.com
+# with HC_ADMIN_PASSWORD (the app's variables). The start command creates that account once, after
+# the image's migrations. Set EMAIL_HOST and its EMAIL_* variables to send email alerts.
+x-servera:
+  name: Healthchecks
+  description: Cron job and background task monitoring that alerts you when a ping is late, on Postgres.
+  category: Monitoring
+  website: https://healthchecks.io
+  license: BSD-3-Clause
+  icon: { color: "#22bc66" }
+
+services:
+  healthchecks:
+    image: healthchecks/healthchecks:v5.0.3
+    x-servera: { name: Healthchecks }
+    command:
+      - bash
+      - -c
+      - ./manage.py migrate && (./manage.py createsuperuser --email "$$HC_ADMIN_EMAIL" --password "$$HC_ADMIN_PASSWORD" || true) && exec ./run.sh
+    ports: ["8000:8000"]
+    environment:
+      DB: postgres
+      DB_HOST: postgres
+      DB_NAME: healthchecks
+      DB_USER: healthchecks
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SITE_ROOT: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      ALLOWED_HOSTS: ${SERVERA_PUBLIC_DOMAIN:-localhost}
+      SECRET_KEY: ${HC_SECRET_KEY}
+      DEBUG: "False"
+      REGISTRATION_OPEN: "False"
+      SITE_NAME: Healthchecks
+      DEFAULT_FROM_EMAIL: healthchecks@${SERVERA_PUBLIC_DOMAIN:-localhost}
+      HC_ADMIN_EMAIL: ${HC_ADMIN_EMAIL:-admin@example.com}
+      HC_ADMIN_PASSWORD: ${HC_ADMIN_PASSWORD}
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: healthchecks
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: healthchecks
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:

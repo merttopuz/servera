@@ -34,6 +34,17 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Vaultwarden | Vaultwarden (with a volume), Postgres | AGPL-3.0 |
 | NocoDB | NocoDB (with a volume), Postgres | Sustainable Use License |
 | GlitchTip | GlitchTip (with a volume), Postgres, Redis | MIT |
+| Forgejo | Forgejo (with a volume), Postgres | GPL-3.0-or-later |
+| Nextcloud | Nextcloud (with a volume), Postgres, Redis | AGPL-3.0 |
+| Mattermost | Mattermost (with volumes), Postgres | MIT |
+| listmonk | listmonk (with a volume), Postgres | AGPL-3.0 |
+| Paperless-ngx | Paperless-ngx (with volumes), Postgres, Redis | GPL-3.0 |
+| Keycloak | Keycloak, Postgres | Apache-2.0 |
+| Miniflux | Miniflux, Postgres | Apache-2.0 |
+| Healthchecks | Healthchecks, Postgres | BSD-3-Clause |
+| Open WebUI | Open WebUI (with a volume), Ollama (private, with a volume) | Open WebUI License |
+| Meilisearch | Meilisearch (with a volume) | MIT AND BUSL-1.1 |
+| Memos | Memos (with a volume), Postgres | MIT |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -56,6 +67,26 @@ invitation email is sent, and the invitation is what lets the address sign up. V
 warning at every start that the token is in plain text, which is expected. To keep only a hash,
 open a shell with `servera ssh -s Vaultwarden`, run `/vaultwarden hash`, put its output in
 `ADMIN_TOKEN` and redeploy; `/admin` then asks for the password you typed.
+
+### Signing in
+
+Most templates create their first admin when they start, with a generated password in the app's
+**Variables** tab, so no setup page is ever open to strangers. Where the first person to sign up
+becomes the admin instead, sign up right after deploying.
+
+| Template | First sign-in |
+| --- | --- |
+| Forgejo | The first account to register is the admin. Close sign-up afterwards with `FORGEJO__service__DISABLE_REGISTRATION=true`. |
+| Nextcloud | `admin` with `NEXTCLOUD_ADMIN_PASSWORD`. The first start installs it, which takes a minute or two. |
+| Mattermost | The first account created is the system admin; after it, people join by invitation. Its image is for x86-64 servers only. |
+| listmonk | `admin` with `LISTMONK_ADMIN_PASSWORD`; then set Settings → General → Root URL to its domain, which email links use. |
+| Paperless-ngx | `admin` with `PAPERLESS_ADMIN_PASSWORD`. Upload documents in the browser or by mail. |
+| Keycloak | `admin` with `KC_BOOTSTRAP_ADMIN_PASSWORD` at `/admin`. It is a temporary account: create a permanent admin, then delete it. |
+| Miniflux | `admin` with `ADMIN_PASSWORD`. |
+| Healthchecks | `admin@example.com` with `HC_ADMIN_PASSWORD`. Sign-up is closed, as it needs an email server; set `EMAIL_HOST` and the other `EMAIL_*` variables for email alerts. |
+| Open WebUI | `admin@localhost` with `WEBUI_ADMIN_PASSWORD`; sign-up stays closed. Pull a model in Admin Panel → Settings → Models. Ollama runs models on the CPU, so small ones suit it. |
+| Meilisearch | No sign-in: every request carries `MEILI_MASTER_KEY` or a key made with it. A new release needs `MEILI_UPGRADE_DB=true` for one start, after a backup. |
+| Memos | The first account made on the sign-up page is the admin. Others can sign up until you turn on "Disallow user registration" in Settings. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are

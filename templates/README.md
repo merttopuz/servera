@@ -23,7 +23,9 @@ A template is created exactly as importing its file would create it ([Compose gu
   one inside a URL (`postgresql://app:${POSTGRES_PASSWORD}@postgres:5432/app`), becomes a reference
   to the database's own variable, so changing it later changes it everywhere. A Redis URL without a
   password gets the managed database's. The database is reached by its Compose name.
-- **The first published HTTP port gets a domain.** Publish the app's port (`ports: ["3000:3000"]`).
+- **A published HTTP port gets a domain.** Publish the app's port (`ports: ["3000:3000"]`); a
+  helper the app reaches privately (a model server, a worker) publishes none. The app on a domain is
+  listed first, whatever its name.
 - **Named volumes become volumes.** A database's own volume is replaced by the managed one.
 
 ## Secrets
@@ -81,6 +83,11 @@ belong to their owners and only name the app a template deploys.
 | Template | Mark |
 | --- | --- |
 | n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost, WordPress, Directus, Vaultwarden | Simple Icons 16.40.0 |
+| Nextcloud, Mattermost, listmonk, Paperless-ngx, Keycloak, Meilisearch | Simple Icons 16.40.0 |
+| Forgejo | Simple Icons 16.40.0; Forgejo's mark itself is CC-BY-SA-4.0 |
+| Miniflux, Healthchecks | their marks from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/tree/main/svg) (Apache-2.0) |
+| Open WebUI | its mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/open-webui.svg) (Apache-2.0), drawn as one shape so it shows as a one-colour mark |
+| Memos | Memos' small mark, from [usememos/memos](https://github.com/usememos/memos/blob/main/web/public/logo-small.svg) (MIT) |
 | NocoDB | NocoDB's mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/nocodb.svg) (Apache-2.0) |
 | GlitchTip | the "G" of GlitchTip's logo, from [glitchtip-frontend](https://gitlab.com/glitchtip/glitchtip-frontend/-/blob/master/src/assets/images/glitchtip-logo-v1.svg) (MIT) |
 

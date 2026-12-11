@@ -1,0 +1,38 @@
+# Memos with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it too.
+# The first account made on the sign-up page is the admin: make yours right after deploying. Others
+# can sign up too until you turn on "Disallow user registration" in Settings (Instance).
+x-servera:
+  name: Memos
+  description: A lightweight, self-hosted notes stream in Markdown, on Postgres.
+  category: Productivity
+  website: https://usememos.com
+  license: MIT
+  icon: { color: "var(--fg)" }
+
+services:
+  memos:
+    image: neosmemo/memos:26.11.3
+    x-servera: { name: Memos }
+    ports: ["5230:5230"]
+    environment:
+      MEMOS_PORT: "5230"
+      MEMOS_DRIVER: postgres
+      MEMOS_DSN: postgresql://memos:${POSTGRES_PASSWORD}@postgres:5432/memos?sslmode=disable
+      MEMOS_INSTANCE_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+    volumes:
+      - data:/var/opt/memos
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: memos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: memos
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  data:
+  postgres:

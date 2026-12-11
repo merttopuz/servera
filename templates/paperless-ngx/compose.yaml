@@ -1,0 +1,52 @@
+# Paperless-ngx with its Postgres and Redis. A Servera template (templates/README.md); `docker
+# compose up` runs it too. Sign in as admin with PAPERLESS_ADMIN_PASSWORD (the app's variables).
+# Documents are uploaded in the browser or by mail; the consume folder is left out.
+x-servera:
+  name: Paperless-ngx
+  description: Scan, OCR, tag and search your paper documents, on Postgres and Redis.
+  category: Productivity
+  website: https://docs.paperless-ngx.com
+  license: GPL-3.0
+  icon: { color: "var(--fg)" }
+
+services:
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6
+    x-servera: { name: Paperless-ngx }
+    ports: ["8000:8000"]
+    environment:
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DBHOST: postgres
+      PAPERLESS_DBNAME: paperless
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS: ${POSTGRES_PASSWORD}
+      PAPERLESS_REDIS: redis://redis:6379
+      PAPERLESS_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER:-admin}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
+      PAPERLESS_TIME_ZONE: ${PAPERLESS_TIME_ZONE:-UTC}
+      PAPERLESS_OCR_LANGUAGE: ${PAPERLESS_OCR_LANGUAGE:-eng}
+    volumes:
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+    depends_on: [postgres, redis]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: paperless
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  redis:
+    image: valkey/valkey:9
+    x-servera: { name: Redis }
+
+volumes:
+  data:
+  media:
+  postgres:

@@ -1,0 +1,55 @@
+# Nextcloud with its Postgres and Redis. A Servera template (templates/README.md); `docker compose up`
+# runs it too. It installs itself on the first start, so the installer is never open: sign in as
+# admin with NEXTCLOUD_ADMIN_PASSWORD (the app's variables). The first start takes a minute or two.
+x-servera:
+  name: Nextcloud
+  description: Files, calendars, contacts and office documents in your own cloud, on Postgres and Redis.
+  category: Productivity
+  website: https://nextcloud.com
+  license: AGPL-3.0
+  icon: { color: "#0082c9" }
+
+services:
+  nextcloud:
+    image: nextcloud:35-apache
+    x-servera: { name: Nextcloud }
+    ports: ["80:80"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_HOST_PASSWORD: ${REDIS_PASSWORD}
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${SERVERA_PUBLIC_DOMAIN:-localhost}
+      # Servera's proxy terminates HTTPS on the private network.
+      OVERWRITEPROTOCOL: https
+      OVERWRITEHOST: ${SERVERA_PUBLIC_DOMAIN:-localhost}
+      OVERWRITECLIURL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      APACHE_DISABLE_REWRITE_IP: "1"
+      TRUSTED_PROXIES: 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+    volumes:
+      - html:/var/www/html
+    depends_on: [postgres, redis]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: nextcloud
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  redis:
+    image: valkey/valkey:9
+    x-servera: { name: Redis }
+    # Nextcloud takes the password as its own variable, not in a URL, so the file names it.
+    command: valkey-server --requirepass ${REDIS_PASSWORD}
+
+volumes:
+  html:
+  postgres:

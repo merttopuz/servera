@@ -1,0 +1,47 @@
+# listmonk with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it
+# too. The first start installs the database and the Super Admin, so the setup page is never open:
+# sign in as admin with LISTMONK_ADMIN_PASSWORD (the app's variables), then set Settings → General →
+# Root URL to this service's domain, which links in emails are built from.
+x-servera:
+  name: listmonk
+  description: Newsletters and mailing lists, with subscribers, campaigns and templates, on Postgres.
+  category: Marketing
+  website: https://listmonk.app
+  license: AGPL-3.0
+  icon: { color: "#0055d4" }
+
+services:
+  listmonk:
+    image: listmonk/listmonk:v6.2.0
+    x-servera: { name: listmonk }
+    ports: ["9000:9000"]
+    # --config '' reads the settings from the variables only; --install --idempotent installs an
+    # empty database once, and --upgrade runs a new image's migrations.
+    command: [sh, -c, "./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && ./listmonk --config ''"]
+    environment:
+      LISTMONK_app__address: 0.0.0.0:9000
+      LISTMONK_db__host: postgres
+      LISTMONK_db__port: "5432"
+      LISTMONK_db__user: listmonk
+      LISTMONK_db__password: ${POSTGRES_PASSWORD}
+      LISTMONK_db__database: listmonk
+      LISTMONK_db__ssl_mode: disable
+      LISTMONK_ADMIN_USER: ${LISTMONK_ADMIN_USER:-admin}
+      LISTMONK_ADMIN_PASSWORD: ${LISTMONK_ADMIN_PASSWORD}
+    volumes:
+      - uploads:/listmonk/uploads
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: listmonk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: listmonk
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  uploads:
+  postgres:

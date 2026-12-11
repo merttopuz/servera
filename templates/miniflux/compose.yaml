@@ -1,0 +1,36 @@
+# Miniflux with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it
+# too. Sign in as admin with ADMIN_PASSWORD (the app's variables).
+x-servera:
+  name: Miniflux
+  description: A minimalist feed reader for RSS, Atom and JSON Feed, on Postgres.
+  category: Content
+  website: https://miniflux.app
+  license: Apache-2.0
+  icon: { color: "var(--fg)" }
+
+services:
+  miniflux:
+    image: miniflux/miniflux:2.3.6
+    x-servera: { name: Miniflux }
+    ports: ["8080:8080"]
+    environment:
+      DATABASE_URL: postgres://miniflux:${POSTGRES_PASSWORD}@postgres:5432/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      BASE_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: miniflux
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: miniflux
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:

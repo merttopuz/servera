@@ -1,0 +1,25 @@
+# Meilisearch. A Servera template (templates/README.md); `docker compose up` runs it too. Every
+# request needs MEILI_MASTER_KEY (the app's variables) or a key made with it. A newer release runs
+# only after its database upgrade: back up the volume, then set MEILI_UPGRADE_DB=true for that start.
+x-servera:
+  name: Meilisearch
+  description: A fast, typo-tolerant search engine for your apps, behind a REST API and a master key.
+  category: Developer tools
+  website: https://www.meilisearch.com
+  license: MIT AND BUSL-1.1
+  icon: { color: "#ff5caa" }
+
+services:
+  meilisearch:
+    image: getmeili/meilisearch:v1.60.1
+    x-servera: { name: Meilisearch }
+    ports: ["7700:7700"]
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - data:/meili_data
+
+volumes:
+  data:

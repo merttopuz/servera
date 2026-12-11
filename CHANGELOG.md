@@ -19,6 +19,12 @@ How to write an entry:
   Vaultwarden on Postgres, with sign-up closed and accounts invited from its admin page.
 - **NocoDB template.** Spreadsheet views, forms and an API over your tables, in one step: NocoDB on
   Postgres, with its first admin created at start.
+- **Eleven more templates:** Forgejo, Nextcloud, Mattermost, listmonk, Paperless-ngx, Keycloak,
+  Miniflux, Healthchecks, Open WebUI with Ollama, Meilisearch and Memos. Each creates its
+  first admin with a generated password where the app allows it, so no setup page is left open
+  ([signing in](docs/guides/new-project.md#signing-in)).
+- **The template palette has categories.** Templates are grouped by category, and a menu beside the
+  search shows one.
 
 ### Changed
 
@@ -28,6 +34,12 @@ How to write an entry:
 
 ### Fixed
 
+- **Images that bring their own init start.** Images built on s6-overlay (Paperless-ngx, the
+  linuxserver.io images) stop at once unless their `/init` is the first process; Servera now leaves
+  out Docker's init for an image whose entrypoint is `/init`.
+- **An image without a build for the server's processor says so.** Deploying an x86-64-only image on
+  an ARM server failed with the registry's platform string; it now names the processor and what to
+  do.
 - **Settings no longer shifts sideways between panes.** A pane taller than the window (Backups,
   Account) showed a scrollbar the short ones did not, which narrowed the page and moved it a few
   pixels; the scrollbar's space is now kept on every pane.

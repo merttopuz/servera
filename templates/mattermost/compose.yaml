@@ -1,0 +1,43 @@
+# Mattermost Team Edition with its Postgres. A Servera template (templates/README.md); `docker compose
+# up` runs it too. The first account created becomes the system admin: create yourself right after
+# creating it. After that, sign-up is by invitation only until the admin opens it.
+x-servera:
+  name: Mattermost
+  description: Team chat with channels, threads, calls and integrations, on Postgres.
+  category: Communication
+  website: https://mattermost.com
+  license: MIT
+  icon: { color: "#0058cc" }
+
+services:
+  mattermost:
+    image: mattermost/mattermost-team-edition:12.2.0
+    x-servera: { name: Mattermost }
+    ports: ["8065:8065"]
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://mattermost:${POSTGRES_PASSWORD}@postgres:5432/mattermost?sslmode=disable&connect_timeout=10
+      MM_SERVICESETTINGS_SITEURL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+    volumes:
+      - config:/mattermost/config
+      - data:/mattermost/data
+      - plugins:/mattermost/plugins
+      - client-plugins:/mattermost/client/plugins
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: mattermost
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: mattermost
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  config:
+  data:
+  plugins:
+  client-plugins:
+  postgres:

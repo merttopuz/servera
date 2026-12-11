@@ -1,0 +1,37 @@
+# Open WebUI with Ollama. A Servera template (templates/README.md); `docker compose up` runs it too.
+# The admin is created on the first start: sign in as admin@localhost with WEBUI_ADMIN_PASSWORD (the
+# app's variables). Sign-up stays closed; add people in Admin Panel > Users, or open sign-up in Admin
+# Panel > Settings. Pull a model in Admin Panel > Settings > Models. Ollama is private: only Open
+# WebUI reaches it.
+x-servera:
+  name: Open WebUI
+  description: Chat with AI models that Ollama runs on your server's CPU, where small models suit best.
+  category: AI
+  website: https://openwebui.com
+  license: Open WebUI License
+  icon: { color: "var(--fg)" }
+
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.14.0
+    x-servera: { name: Open WebUI }
+    ports: ["8080:8080"]
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      WEBUI_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY}
+      WEBUI_ADMIN_EMAIL: ${WEBUI_ADMIN_EMAIL:-admin@localhost}
+      WEBUI_ADMIN_PASSWORD: ${WEBUI_ADMIN_PASSWORD}
+    volumes:
+      - data:/app/backend/data
+    depends_on: [ollama]
+
+  ollama:
+    image: ollama/ollama:0.40.22
+    x-servera: { name: Ollama }
+    volumes:
+      - models:/root/.ollama
+
+volumes:
+  data:
+  models:
