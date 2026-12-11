@@ -1,6 +1,8 @@
 # Templates (ADR 0040): every template runs end to end on the local stack. A pull request runs the
 # templates it changes, or all of them when it changes how templates are read; every night runs the
-# whole catalog, so an upstream image that breaks a template is found within a day.
+# whole catalog, so an upstream image that breaks a template is found within a day. The templates are
+# split into shards of six, each on its own runner with its own local stack, so the catalog's run
+# takes as long as one shard however many templates there are.
 name: Templates
 
 on:
@@ -24,34 +26,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    outputs:
+      shards: ${{ steps.keys.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Templates to run
+      - name: Templates to run, in shards
         id: keys
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.base_ref }}
         run: |
           keys=""
+          all=1
           if [ "$EVENT" = pull_request ]; then
             changed=$(git diff --name-only "origin/$BASE...HEAD")
             # Only templates changed: run those (that still exist). Anything else: run them all.
             if ! grep -qv '^templates/' <<<"$changed"; then
+              all=0
               for k in $(awk -F/ 'NF > 2 { print $2 }' <<<"$changed" | sort -u); do
                 [ -f "templates/$k/compose.yaml" ] && keys="$keys $k"
               done
             fi
           fi
-          echo "keys=$keys" >>"$GITHUB_OUTPUT"
-          echo "Templates: ${keys:-all}"
+          if [ "$all" = 1 ]; then
+            keys=$(find templates -mindepth 2 -maxdepth 2 -name compose.yaml | awk -F/ '{ print $2 }' | sort | tr '\n' ' ')
+          fi
+          # Six templates to a shard; none when a pull request removed its only template.
+          shards=$(python3 -c 'import json,sys; k=sys.argv[1].split(); print(json.dumps([" ".join(k[i:i+6]) for i in range(0,len(k),6)]))' "$keys")
+          echo "shards=$shards" >>"$GITHUB_OUTPUT"
+          echo "Shards: $shards"
+
+  e2e:
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        keys: ${{ fromJSON(needs.plan.outputs.shards) }}
+    name: e2e (${{ matrix.keys }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - name: Unit tests of the templates
         run: |
           mkdir -p web/dist && test -f web/dist/index.html || echo '<!doctype html><title>Servera</title>' >web/dist/index.html
@@ -68,7 +91,7 @@ jobs:
             -d "{\"email\":\"admin@example.com\",\"name\":\"CI\",\"password\":\"correct-horse-battery\",\"setupToken\":\"$token\"}"
       - name: Run the templates
         env:
-          KEYS: ${{ steps.keys.outputs.keys }}
+          KEYS: ${{ matrix.keys }}
         run: |
           # shellcheck disable=SC2086 # one argument per template
           scripts/stacks-test.sh $KEYS
