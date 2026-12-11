@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/Input'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, relativeTime } from '@/lib/format'
-import { useIsOwner } from '@/lib/queries'
+import { useIsAdmin } from '@/lib/queries'
 import type { StandbyStatus, TakeoverView } from '@/lib/types'
 import { Setting } from '../service/settings/primitives'
 import type { ServicePanelContext } from '../service/ServicePanel'
@@ -30,7 +30,7 @@ export function HighAvailabilitySetting({ ctx }: { ctx: ServicePanelContext }) {
   const { service } = ctx.node
   const envId = ctx.environment.id
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const key = ['service', service.id, envId, 'standby']
   const status = useQuery({ queryKey: key, queryFn: () => api.standby(service.id, envId), refetchInterval: 5000, enabled: !service.standbyOf })
   const refresh = () => void qc.invalidateQueries({ queryKey: key })

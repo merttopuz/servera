@@ -11,7 +11,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { domainState } from '@/lib/domainState'
 import { pluralize, relativeTime } from '@/lib/format'
-import { keys, useIsOwner, useMigration } from '@/lib/queries'
+import { keys, useIsAdmin, useMigration } from '@/lib/queries'
 import { serviceStatusInfo, toneText, type Tone } from '@/lib/status'
 import type { CanvasService, Cutover, Environment, Migration, MigrationEnv, UUID } from '@/lib/types'
 import { copiedDatabases, copySummary } from './migration'
@@ -275,7 +275,7 @@ function TokenPrompt({ id, token, setToken, onSubmit, onCancel, busy }: { id: st
 
 function DataStep({ projectId, m, env, onSelect }: { projectId: UUID; m: Migration; env: MigrationEnv; onSelect: (id: UUID) => void }) {
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const dbs = copiedDatabases(env)
   const switching = env.cutover && ['running', 'switched', 'moving-back'].includes(env.cutover.state)
   const running = env.copies.some((c) => c.state === 'running')
@@ -374,7 +374,7 @@ function SwitchStep({
   services: CanvasService[]
 }) {
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const [dialog, setDialog] = useState(false)
   const [confirmBack, setConfirmBack] = useState(false)
   const co = env.cutover
@@ -483,7 +483,7 @@ function SwitchStep({
 
 function FinishStep({ projectId, m }: { projectId: UUID; m: Migration }) {
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const [confirm, setConfirm] = useState(false)
   const finish = useMutation({
     mutationFn: () => api.finishMigration(projectId),

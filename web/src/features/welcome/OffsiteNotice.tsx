@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { CloudOff } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { api } from '@/lib/api'
-import { keys, useIsOwner } from '@/lib/queries'
+import { keys, useIsAdmin } from '@/lib/queries'
 
 /**
  * On Projects, for owners: databases run and nothing is copied off this server, so losing it loses
@@ -14,7 +14,7 @@ import { keys, useIsOwner } from '@/lib/queries'
 export function OffsiteNotice() {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const list = useQuery({ queryKey: keys.checklist, queryFn: api.checklist, enabled: isOwner })
   const dismiss = useMutation({
     mutationFn: () => api.setOffsiteNoticeDismissed(true),

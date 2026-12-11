@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn'
 import { domainState } from '@/lib/domainState'
 import { relativeTime } from '@/lib/format'
 import { useFlash } from '@/lib/motion'
-import { keys, useIsOwner } from '@/lib/queries'
+import { keys, useIsAdmin } from '@/lib/queries'
 import { CloudflareDomain, ConnectCloudflareHint } from './CloudflareDomain'
 import type { Domain } from '@/lib/types'
 
@@ -33,7 +33,7 @@ export function DomainRow({ d, serviceId, envId, onRemove }: { d: Domain; servic
   const qc = useQueryClient()
   const state = domainState(d)
   const needsWork = d.kind === 'custom' && d.dns && !['live', 'local', 'unchecked'].includes(d.dns.state)
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const cloudflare = useQuery({ queryKey: keys.cloudflare, queryFn: api.cloudflare, enabled: isOwner && d.kind === 'custom', staleTime: 5 * 60_000 })
   const showCloudflare = isOwner && (!!d.cloudflare || (needsWork && !!d.cloudflareZone))
   const [open, setOpen] = useState(false)

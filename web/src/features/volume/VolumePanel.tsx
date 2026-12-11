@@ -12,7 +12,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, relativeTime } from '@/lib/format'
 import { isTypingTarget, overlayOpen } from '@/lib/platform'
-import { keys, useIsOwner, useNodes } from '@/lib/queries'
+import { keys, useIsAdmin, useNodes } from '@/lib/queries'
 import type { CanvasService, Environment, Volume } from '@/lib/types'
 import { TimeChart } from '../observability/TimeChart'
 import { Setting, SettingsSection } from '../service/settings/primitives'
@@ -259,7 +259,7 @@ function VolumeSettings({
   onOpenService: () => void
 }) {
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const [confirm, setConfirm] = useState(false)
   const service = node.service
   // A database's data is its volume: removing it means removing the database.

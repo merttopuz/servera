@@ -10,7 +10,7 @@ import { Select, Switch } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { relativeTime } from '@/lib/format'
-import { keys, useIsOwner } from '@/lib/queries'
+import { keys, useIsAdmin } from '@/lib/queries'
 import type { Environment, PreviewSettings, ProjectPreviews, PullRequestPreview } from '@/lib/types'
 import { SectionHeader } from './SettingsPage'
 
@@ -170,7 +170,7 @@ function Setup({
   loading: boolean
 }) {
   const navigate = useNavigate()
-  const owner = useIsOwner()
+  const owner = useIsAdmin()
   const base = data.base
   const connectable = data.apps.filter((a) => a.source !== 'repo')
   const openSource = (serviceId: string) =>

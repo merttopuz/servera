@@ -223,6 +223,9 @@ change only in ways that keep working, and anything to remove is deprecated for 
 - Users, teams, roles (owner/admin/member/viewer), API tokens, sessions; ✅ two-step sign-in with
   recovery codes, password changes, session list and recovery on the server
   ([guide](guides/account-security.md), [ADR 0034](adr/0034-account-security.md)); ○ passkeys
+- ✅ Workspaces: switch, create, rename, delete, move projects between them, and an installation
+  administrator apart from workspace owners ([guide](guides/workspaces.md),
+  [ADR 0042](adr/0042-workspaces.md)); ○ members and invitations
 - Desired-state store and scheduler (which node runs what): node capacity, placement rules,
   draining a node, moving services and volumes between nodes
 - Control-plane state is replicated and backed up; the platform survives the loss of any single node once there are three or more

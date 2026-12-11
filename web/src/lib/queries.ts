@@ -41,9 +41,10 @@ export const useTemplates = () => useQuery({ queryKey: keys.templates, queryFn: 
 export const useNodes = (refetchInterval: number | false = 5000) =>
   useQuery({ queryKey: keys.nodes, queryFn: api.nodes, refetchInterval })
 
-export function useIsOwner(): boolean {
+/** Whether the user administers the installation (ADR 0042); owning a workspace is not enough. */
+export function useIsAdmin(): boolean {
   const me = useQuery(meQuery)
-  return me.data?.workspaces.some((w) => w.role === 'owner') ?? false
+  return me.data?.user.admin ?? false
 }
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.projects })
 export const useProject = (id: UUID) => useQuery({ queryKey: keys.project(id), queryFn: () => api.project(id) })

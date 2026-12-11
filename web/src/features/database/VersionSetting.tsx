@@ -14,7 +14,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { ImageCard, UpdateStrip } from '../service/settings/ImageCard'
 import { bytes, relativeTime } from '@/lib/format'
-import { useIsOwner } from '@/lib/queries'
+import { useIsAdmin } from '@/lib/queries'
 import type { DBRebuild, PGVersionInfo } from '@/lib/types'
 import { Setting } from '../service/settings/primitives'
 import { SupportRow } from './SupportRow'
@@ -35,7 +35,7 @@ export function VersionSetting({ ctx }: { ctx: ServicePanelContext }) {
   const { service, deployment } = ctx.node
   const envId = ctx.environment.id
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const running = deployment?.status === 'active'
   const key = ['service', service.id, envId, 'db', 'version']
   const info = useQuery({

@@ -29,6 +29,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { keys, useTemplates } from '@/lib/queries'
+import { useWorkspace } from '@/lib/workspace'
 import type { CreateServiceInput, Stack } from '@/lib/types'
 import { ImportRailwayDialog } from '../projects/ImportRailwayDialog'
 import { MarkField } from './MarkField'
@@ -53,6 +54,7 @@ const randomName = () => `${ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.len
  * the project, deploys what was picked and opens it.
  */
 export function NewProjectPage() {
+  const { current: workspace } = useWorkspace()
   const [view, setView] = useState<View>('root')
   const [query, setQuery] = useState('')
   const [importOpen, setImportOpen] = useState(false)
@@ -68,7 +70,7 @@ export function NewProjectPage() {
   const start = useMutation({
     meta: { silent: true },
     mutationFn: async ({ name, fill }: { name: string; label: string; fill?: (projectId: string, envId: string) => Promise<string | undefined> }) => {
-      const { project, environment } = await api.createProject({ name })
+      const { project, environment } = await api.createProject({ name, workspaceId: workspace?.id })
       let service: string | undefined
       try {
         service = await fill?.(project.id, environment.id)

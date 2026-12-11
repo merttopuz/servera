@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { TabsList, TabsRoot, TabsTrigger } from '@/components/ui/Tabs'
 import { api, errorMessage } from '@/lib/api'
+import { useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/cn'
 import { pluralize } from '@/lib/format'
 import { useProject } from '@/lib/queries'
@@ -63,6 +64,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export function ComposeImportPage() {
+  const { current: workspace } = useWorkspace()
   const { project: projectId } = useSearch({ strict: false }) as { project?: string }
   const project = useProject(projectId ?? '')
   const navigate = useNavigate()
@@ -111,7 +113,7 @@ export function ComposeImportPage() {
     mutationFn: async () => {
       let pid = projectId
       if (!pid) {
-        const created = await api.createProject({ name: name.trim() || defaultName })
+        const created = await api.createProject({ name: name.trim() || defaultName, workspaceId: workspace?.id })
         pid = created.project.id
       }
       await api.importCompose(pid, { content, values, choices })

@@ -14,7 +14,7 @@ import { api, errorMessage } from '@/lib/api'
 import { SCHEDULE_PRESETS, describeSchedule, presetOf } from '@/lib/backupSchedule'
 import { cn } from '@/lib/cn'
 import { absoluteTime, bytes, relativeTime } from '@/lib/format'
-import { finishedBackup, keys, useBackups, useIsOwner, useRecovery, type BackupWatch } from '@/lib/queries'
+import { finishedBackup, keys, useBackups, useIsAdmin, useRecovery, type BackupWatch } from '@/lib/queries'
 import { backupStatusInfo } from '@/lib/status'
 import type { Backup, CanvasService, Environment, Volume } from '@/lib/types'
 
@@ -26,7 +26,7 @@ const KEEP_DAYS = [3, 7, 14, 30, 90]
  */
 export function VolumeBackups({ environment, node, volume }: { environment: Environment; node: CanvasService; volume: Volume }) {
   const qc = useQueryClient()
-  const canEdit = useIsOwner()
+  const canEdit = useIsAdmin()
   const serviceId = node.service.id
   const envId = environment.id
   const backupCfg = node.config.backup ?? {}

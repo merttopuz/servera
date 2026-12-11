@@ -78,7 +78,8 @@ http://servera.localhost ([local development](docs/guides/local-development.md))
 - Operating: [Logs](docs/guides/logs.md) · [HTTP logs](docs/guides/http-logs.md) ·
   [Observability](docs/guides/observability.md) · [Alerts](docs/guides/alerts.md) ·
   [Several servers](docs/guides/multi-node.md)
-- Tools: [CLI](docs/guides/cli.md) · [MCP server](docs/guides/mcp.md) · [API tokens](docs/guides/api-tokens.md)
+- Tools: [CLI](docs/guides/cli.md) · [MCP server](docs/guides/mcp.md) · [API tokens](docs/guides/api-tokens.md) ·
+  [Workspaces](docs/guides/workspaces.md)
 - Design: [Architecture](docs/architecture/overview.md) · [Security model](docs/architecture/security.md) ·
   [Decision records](docs/adr/README.md) · [Roadmap](docs/ROADMAP.md) · [Experience design](docs/design/experience.md)
 - Research: [Railway feature map](docs/research/railway-feature-map.md) ·

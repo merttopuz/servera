@@ -47,6 +47,7 @@ record supersedes an earlier one.
 | [0039](0039-removing-deleted-volumes.md) | Removing the data of deleted volumes | Accepted |
 | [0040](0040-templates-as-compose-files.md) | Templates are Compose files | Accepted |
 | [0041](0041-pull-request-previews.md) | Pull request previews | Accepted |
+| [0042](0042-workspaces.md) | Workspaces | Accepted |
 
 ## Template
 

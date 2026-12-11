@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
-import { useIsOwner } from '@/lib/queries'
+import { useIsAdmin } from '@/lib/queries'
 import { Setting } from '../service/settings/primitives'
 import { SupportRow } from './SupportRow'
 import type { ServicePanelContext } from '../service/ServicePanel'
@@ -23,7 +23,7 @@ export function MySQLVersionSetting({ ctx }: { ctx: ServicePanelContext }) {
   const { service, deployment } = ctx.node
   const envId = ctx.environment.id
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const running = deployment?.status === 'active'
   const key = ['service', service.id, envId, 'db', 'version']
   const info = useQuery({ queryKey: key, queryFn: () => api.mysqlVersion(service.id, envId), enabled: running })

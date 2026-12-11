@@ -63,7 +63,9 @@ type User struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// TwoStep is whether signing in asks for a code from an authenticator app (ADR 0034).
 	TwoStep bool `json:"twoStep"`
-	hash    string
+	// Admin administers the installation: servers, its settings, upgrades (ADR 0042).
+	Admin bool `json:"admin"`
+	hash  string
 }
 
 type Workspace struct {
@@ -71,6 +73,8 @@ type Workspace struct {
 	Name string    `json:"name"`
 	Slug string    `json:"slug"`
 	Role string    `json:"role,omitempty"`
+	// Logo is the address of its logo, versioned by when it changed; empty without one (ADR 0042).
+	Logo string `json:"logo,omitempty"`
 }
 
 type Project struct {
@@ -323,7 +327,7 @@ func (s *Store) CountUsers(ctx context.Context) (int, error) {
 
 // CreateOwner creates the first user and their workspace in one transaction.
 func (s *Store) CreateOwner(ctx context.Context, email, name, hash string) (*User, *Workspace, error) {
-	u := &User{ID: ids.New(), Email: email, Name: name, CreatedAt: time.Now()}
+	u := &User{ID: ids.New(), Email: email, Name: name, CreatedAt: time.Now(), Admin: true}
 	ws := &Workspace{ID: ids.New(), Name: "Personal", Slug: "personal", Role: "owner"}
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		var n int
@@ -333,7 +337,7 @@ func (s *Store) CreateOwner(ctx context.Context, email, name, hash string) (*Use
 		if n > 0 {
 			return ErrConflict
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO users (id,email,name,password_hash) VALUES ($1,$2,$3,$4)`, u.ID, email, name, hash); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO users (id,email,name,password_hash,admin) VALUES ($1,$2,$3,$4,true)`, u.ID, email, name, hash); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO workspaces (id,name,slug) VALUES ($1,$2,$3)`, ws.ID, ws.Name, ws.Slug); err != nil {
@@ -350,15 +354,15 @@ func (s *Store) CreateOwner(ctx context.Context, email, name, hash string) (*Use
 
 func (s *Store) UserByEmail(ctx context.Context, email string) (*User, error) {
 	u := &User{}
-	err := s.db.QueryRow(ctx, `SELECT id,email,name,created_at,password_hash,totp_enabled_at IS NOT NULL FROM users WHERE lower(email)=lower($1)`, email).
-		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &u.hash, &u.TwoStep)
+	err := s.db.QueryRow(ctx, `SELECT id,email,name,created_at,password_hash,totp_enabled_at IS NOT NULL,admin FROM users WHERE lower(email)=lower($1)`, email).
+		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &u.hash, &u.TwoStep, &u.Admin)
 	return u, mapErr(err)
 }
 
 func (s *Store) UserByID(ctx context.Context, id uuid.UUID) (*User, error) {
 	u := &User{}
-	err := s.db.QueryRow(ctx, `SELECT id,email,name,created_at,password_hash,totp_enabled_at IS NOT NULL FROM users WHERE id=$1`, id).
-		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &u.hash, &u.TwoStep)
+	err := s.db.QueryRow(ctx, `SELECT id,email,name,created_at,password_hash,totp_enabled_at IS NOT NULL,admin FROM users WHERE id=$1`, id).
+		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &u.hash, &u.TwoStep, &u.Admin)
 	return u, mapErr(err)
 }
 
@@ -399,14 +403,19 @@ func (s *Store) CreateAPIToken(ctx context.Context, userID uuid.UUID, name strin
 // ---- workspaces & authorization --------------------------------------------------------
 
 func (s *Store) UserWorkspaces(ctx context.Context, userID uuid.UUID) ([]Workspace, error) {
-	rows, err := s.db.Query(ctx, `SELECT w.id,w.name,w.slug,m.role FROM workspaces w
-		JOIN workspace_members m ON m.workspace_id=w.id WHERE m.user_id=$1 ORDER BY w.created_at`, userID)
+	rows, err := s.db.Query(ctx, `SELECT w.id,w.name,w.slug,m.role,w.logo_updated_at FROM workspaces w
+		JOIN workspace_members m ON m.workspace_id=w.id WHERE m.user_id=$1 AND w.deleted_at IS NULL ORDER BY w.created_at`, userID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Workspace, error) {
 		var w Workspace
-		return w, r.Scan(&w.ID, &w.Name, &w.Slug, &w.Role)
+		var logo *time.Time
+		err := r.Scan(&w.ID, &w.Name, &w.Slug, &w.Role, &logo)
+		if logo != nil {
+			w.Logo = fmt.Sprintf("/api/v1/workspaces/%s/logo?v=%d", w.ID, logo.UnixMilli())
+		}
+		return w, err
 	})
 }
 
@@ -418,10 +427,96 @@ func (s *Store) ProjectRole(ctx context.Context, userID, projectID uuid.UUID) (s
 	return role, mapErr(err)
 }
 
+// IsAdmin reports whether the user administers the installation (ADR 0042).
+func (s *Store) IsAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
+	var admin bool
+	err := s.db.QueryRow(ctx, `SELECT admin FROM users WHERE id=$1`, userID).Scan(&admin)
+	return admin, mapErr(err)
+}
+
 func (s *Store) WorkspaceRole(ctx context.Context, userID, workspaceID uuid.UUID) (string, error) {
 	var role string
-	err := s.db.QueryRow(ctx, `SELECT role FROM workspace_members WHERE workspace_id=$1 AND user_id=$2`, workspaceID, userID).Scan(&role)
+	err := s.db.QueryRow(ctx, `SELECT m.role FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id
+		WHERE m.workspace_id=$1 AND m.user_id=$2 AND w.deleted_at IS NULL`, workspaceID, userID).Scan(&role)
 	return role, mapErr(err)
+}
+
+// CreateWorkspace creates a workspace owned by the user (ADR 0042).
+func (s *Store) CreateWorkspace(ctx context.Context, userID uuid.UUID, name string) (Workspace, error) {
+	ws := Workspace{ID: ids.New(), Name: name, Slug: model.Slugify(name), Role: "owner"}
+	err := s.tx(ctx, func(tx pgx.Tx) error {
+		slug, err := uniqueSlug(ctx, tx, `SELECT 1 FROM workspaces WHERE $1::uuid IS NOT NULL AND slug=$2`, ws.ID, ws.Slug)
+		if err != nil {
+			return err
+		}
+		ws.Slug = slug
+		if _, err := tx.Exec(ctx, `INSERT INTO workspaces (id,name,slug) VALUES ($1,$2,$3)`, ws.ID, ws.Name, ws.Slug); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO workspace_members (workspace_id,user_id,role) VALUES ($1,$2,'owner')`, ws.ID, userID)
+		return err
+	})
+	return ws, mapErr(err)
+}
+
+func (s *Store) RenameWorkspace(ctx context.Context, id uuid.UUID, name string) error {
+	tag, err := s.db.Exec(ctx, `UPDATE workspaces SET name=$2, updated_at=now() WHERE id=$1 AND deleted_at IS NULL`, id, name)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// SetWorkspaceLogo stores the workspace's logo, or removes it when data is nil.
+func (s *Store) SetWorkspaceLogo(ctx context.Context, id uuid.UUID, data []byte, contentType string) error {
+	var err error
+	if data == nil {
+		_, err = s.db.Exec(ctx, `UPDATE workspaces SET logo=NULL, logo_type=NULL, logo_updated_at=NULL WHERE id=$1`, id)
+	} else {
+		_, err = s.db.Exec(ctx, `UPDATE workspaces SET logo=$2, logo_type=$3, logo_updated_at=now() WHERE id=$1`, id, data, contentType)
+	}
+	return err
+}
+
+// WorkspaceLogo returns the workspace's logo and its content type; ErrNotFound without one.
+func (s *Store) WorkspaceLogo(ctx context.Context, id uuid.UUID) ([]byte, string, error) {
+	var data []byte
+	var ct *string
+	err := s.db.QueryRow(ctx, `SELECT logo,logo_type FROM workspaces WHERE id=$1 AND deleted_at IS NULL`, id).Scan(&data, &ct)
+	if err == nil && (data == nil || ct == nil) {
+		return nil, "", ErrNotFound
+	}
+	if err != nil {
+		return nil, "", mapErr(err)
+	}
+	return data, *ct, nil
+}
+
+// DeleteWorkspace deletes a workspace without projects; a conflictError says why it cannot.
+func (s *Store) DeleteWorkspace(ctx context.Context, id uuid.UUID) error {
+	return mapErr(s.tx(ctx, func(tx pgx.Tx) error {
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM projects WHERE workspace_id=$1 AND deleted_at IS NULL`, id).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return conflictError{fmt.Errorf("the workspace has %d project(s): move or delete them first", n)}
+		}
+		tag, err := tx.Exec(ctx, `UPDATE workspaces SET deleted_at=now(), updated_at=now() WHERE id=$1 AND deleted_at IS NULL`, id)
+		if err == nil && tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return err
+	}))
+}
+
+// MoveProject moves a project to another workspace; nothing it runs changes (ADR 0042).
+func (s *Store) MoveProject(ctx context.Context, projectID, workspaceID uuid.UUID) error {
+	tag, err := s.db.Exec(ctx, `UPDATE projects SET workspace_id=$2, updated_at=now() WHERE id=$1 AND deleted_at IS NULL`, projectID, workspaceID)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return mapErr(err)
 }
 
 // ---- projects & environments ------------------------------------------------------------
@@ -584,7 +679,8 @@ func (s *Store) CreateProject(ctx context.Context, workspaceID uuid.UUID, name, 
 	p := Project{ID: ids.New(), WorkspaceID: workspaceID, Name: name, Slug: model.Slugify(name), Description: description}
 	env := Environment{ID: ids.New(), ProjectID: p.ID, Name: "production", Slug: "production"}
 	err := s.tx(ctx, func(tx pgx.Tx) error {
-		slug, err := uniqueSlug(ctx, tx, `SELECT 1 FROM projects WHERE workspace_id=$1 AND slug=$2 AND deleted_at IS NULL`, workspaceID, p.Slug)
+		// Unique across the installation, not only the workspace: generated domains are made of it (ADR 0042).
+		slug, err := uniqueSlug(ctx, tx, `SELECT 1 FROM projects WHERE $1::uuid IS NOT NULL AND slug=$2 AND deleted_at IS NULL`, workspaceID, p.Slug)
 		if err != nil {
 			return err
 		}

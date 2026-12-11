@@ -804,6 +804,8 @@ type importRequest struct {
 	EnvironmentID string `json:"environmentId,omitempty"`
 	// Deploy deploys every imported service right away, databases first (default true).
 	Deploy *bool `json:"deploy,omitempty"`
+	// WorkspaceID is where the project is created; empty means the user's first workspace.
+	WorkspaceID uuid.UUID `json:"workspaceId,omitempty"`
 	// CopyData also copies database data (Postgres, MySQL, MongoDB, Redis) from Railway, through a temporary TCP
 	// proxy that Servera opens on Railway and removes afterwards (opt-in: it changes the
 	// Railway project for a few minutes).
@@ -902,8 +904,17 @@ func (s *Server) importRailway(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "a restricted token cannot import projects")
 		return
 	}
-	wss, err := s.store.UserWorkspaces(r.Context(), uid)
-	if err != nil || len(wss) == 0 || !can(wss[0].Role, "member") {
+	// Into the workspace asked for (the dashboard's current one), else the user's first.
+	wsID := in.WorkspaceID
+	if wsID == uuid.Nil {
+		wss, err := s.store.UserWorkspaces(r.Context(), uid)
+		if err != nil || len(wss) == 0 {
+			s.fail(w, errForbidden)
+			return
+		}
+		wsID = wss[0].ID
+	}
+	if role, err := s.store.WorkspaceRole(r.Context(), uid, wsID); err != nil || !can(role, "member") {
 		s.fail(w, errForbidden)
 		return
 	}
@@ -912,7 +923,7 @@ func (s *Server) importRailway(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	res, err := s.applyImport(r.Context(), wss[0].ID, plan)
+	res, err := s.applyImport(r.Context(), wsID, plan)
 	if err != nil {
 		s.fail(w, err)
 		return

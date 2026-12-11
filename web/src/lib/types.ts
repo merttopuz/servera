@@ -11,6 +11,8 @@ export interface User {
   createdAt: ISODate
   /** Signing in asks for a code from an authenticator app. */
   twoStep: boolean
+  /** Administers the installation: servers, its settings, upgrades (ADR 0042). */
+  admin: boolean
 }
 
 export interface Workspace {
@@ -18,6 +20,8 @@ export interface Workspace {
   name: string
   slug: string
   role?: string
+  /** Its logo's address, when it has one (ADR 0042). */
+  logo?: string
 }
 
 export interface Me {
@@ -914,6 +918,8 @@ export interface ImportRequest {
   environmentIds?: string[]
   /** Deploy every imported service right away (default true). */
   deploy?: boolean
+  /** The workspace the project is created in; the user's first when missing. */
+  workspaceId?: UUID
   /** Copy Postgres/MongoDB data through a temporary Railway TCP proxy. */
   copyData?: boolean
 }

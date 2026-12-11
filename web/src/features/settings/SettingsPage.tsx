@@ -85,7 +85,7 @@ const panes: PaneInfo[] = [
  */
 export function SettingsPage() {
   const me = useQuery(meQuery)
-  const isOwner = me.data?.workspaces.some((w) => w.role === 'owner') ?? false
+  const isOwner = me.data?.user.admin ?? false
   const visible = panes.filter((p) => isOwner || !p.ownerOnly)
   const fromHash = () => (window.location.hash.slice(1) as Pane) || visible[0]?.id || 'tokens'
   const [pane, setPane] = useState<Pane>(fromHash)

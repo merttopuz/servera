@@ -10,6 +10,7 @@ import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
 import { api, errorMessage } from '@/lib/api'
+import { useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/cn'
 import { pluralize } from '@/lib/format'
 import { keys } from '@/lib/queries'
@@ -31,6 +32,7 @@ const STEPS: Array<{ id: Step; label: string }> = [
  * settings (a branch per environment, for instance).
  */
 export function ImportRailwayDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { current: workspace } = useWorkspace()
   const [step, setStep] = useState<Step>('token')
   const [token, setToken] = useState('')
   const [projects, setProjects] = useState<RailwayProject[]>([])
@@ -106,7 +108,7 @@ export function ImportRailwayDialog({ open, onOpenChange }: { open: boolean; onO
   const project = projects.find((p) => p.id === projectId)
   const request = { token, projectId, environmentIds }
   const serviceCount = plan ? new Set(plan.environments.flatMap((e) => e.services.map((s) => s.railwayId))).size : 0
-  const importRequest = { ...request, deploy: deploy || copyData, copyData }
+  const importRequest = { ...request, deploy: deploy || copyData, copyData, workspaceId: workspace?.id }
   const error = listProjects.error ?? loadPlan.error ?? runImport.error
 
   return (

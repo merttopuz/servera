@@ -265,8 +265,16 @@ func (s *Server) routes() http.Handler {
 			r.Get("/github/branches", s.githubBranches)
 			r.Post("/settings/control-plane-backups", s.createControlPlaneBackup)
 
+			r.Post("/workspaces", s.createWorkspace)
+			r.Patch("/workspaces/{workspaceID}", s.renameWorkspace)
+			r.Delete("/workspaces/{workspaceID}", s.deleteWorkspace)
+			r.Get("/workspaces/{workspaceID}/logo", s.workspaceLogo)
+			r.Put("/workspaces/{workspaceID}/logo", s.setWorkspaceLogo)
+			r.Delete("/workspaces/{workspaceID}/logo", s.deleteWorkspaceLogo)
+
 			r.Get("/projects", s.listProjects)
 			r.Post("/projects", s.createProject)
+			r.Post("/projects/{projectID}/move", s.moveProject)
 			r.Get("/projects/{projectID}", s.getProject)
 			r.Patch("/projects/{projectID}", s.updateProject)
 			r.Delete("/projects/{projectID}", s.deleteProject)

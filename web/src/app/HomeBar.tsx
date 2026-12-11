@@ -13,6 +13,7 @@ import { meQuery, useNodes, useProjects, versionQuery } from '@/lib/queries'
 import type { ProjectListItem, SourceConfig } from '@/lib/types'
 import { AccountMenu } from './AppShell'
 import { Logo } from './Logo'
+import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 
 /**
  * The bar of every page outside a project (experience.md, "Information architecture"). Two rows,
@@ -21,8 +22,7 @@ import { Logo } from './Logo'
  */
 export function HomeBar({ onShortcuts, onNewProject, onImport }: { onShortcuts: () => void; onNewProject: () => void; onImport: () => void }) {
   const me = useQuery(meQuery)
-  const isOwner = me.data?.workspaces.some((w) => w.role === 'owner') ?? false
-  const workspace = me.data?.workspaces[0]?.name
+  const isOwner = me.data?.user.admin ?? false
   const path = useRouterState({ select: (s) => s.location.pathname })
   const [searchOpen, setSearchOpen] = useState(false)
 
@@ -57,7 +57,7 @@ export function HomeBar({ onShortcuts, onNewProject, onImport }: { onShortcuts: 
             <Logo withText={false} />
           </Link>
           <span aria-hidden className="mx-2 h-5 w-px bg-border-strong" />
-          <span className="truncate text-[15px] font-semibold">{workspace ?? 'Servera'}</span>
+          <WorkspaceSwitcher />
 
           <div className="ml-auto flex items-center gap-2">
             <button

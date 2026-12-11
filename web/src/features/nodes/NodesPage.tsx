@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, pluralize, relativeTime } from '@/lib/format'
-import { keys, useIsOwner, useNodes } from '@/lib/queries'
+import { keys, useIsAdmin, useNodes } from '@/lib/queries'
 import type { ClusterNode, DrainResult, NodeJoin, StorageHealth } from '@/lib/types'
 import { TimeChart } from '../observability/TimeChart'
 import { AddNodeDialog, JoinCommand } from './AddNodeDialog'
@@ -39,7 +39,7 @@ function usage(n: ClusterNode) {
  */
 export function NodesPage() {
   const nodes = useNodes()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   const list = [...(nodes.data ?? [])].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))

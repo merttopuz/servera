@@ -11,7 +11,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { useIsOwner, useVariables } from '@/lib/queries'
+import { useIsAdmin, useVariables } from '@/lib/queries'
 import type { DBExtension } from '@/lib/types'
 import { Setting } from '../service/settings/primitives'
 import type { ServicePanelContext } from '../service/ServicePanel'
@@ -112,7 +112,7 @@ export function ExtensionsSetting({ ctx }: { ctx: ServicePanelContext }) {
   const { service, deployment } = ctx.node
   const envId = ctx.environment.id
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const running = deployment?.status === 'active'
   const key = ['service', service.id, envId, 'db', 'extensions']
   const exts = useQuery({ queryKey: key, queryFn: () => api.dbExtensions(service.id, envId), enabled: running })

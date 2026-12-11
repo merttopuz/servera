@@ -23,10 +23,18 @@ How to write an entry:
   Miniflux, Healthchecks, Open WebUI with Ollama, Meilisearch and Memos. Each creates its
   first admin with a generated password where the app allows it, so no setup page is left open
   ([signing in](docs/guides/new-project.md#signing-in)).
+- **Workspaces.** The workspace's name in the bar is a menu: switch workspaces, make one, rename or
+  delete one, give one a logo, and move a project between them from its settings. Someone with one
+  workspace sees only its name, as before ([guide](docs/guides/workspaces.md), [ADR 0042](docs/adr/0042-workspaces.md)).
 - **The template palette has categories.** Templates are grouped by category, and a menu beside the
   search shows one.
 
 ### Changed
+
+- **The installation's administrator is a person, not a workspace's owner.** Servers and the
+  installation's settings belong to whoever set Servera up (and, on an upgrade, to whoever owns a
+  workspace today), so making a workspace never hands them out. Project slugs are now unique across
+  the installation, as generated domains are made of them.
 
 - **A server is sent what to run only when it changed.** The control plane used to send every server
   its full desired state every 15 seconds; it now sends it when something differs, and to several

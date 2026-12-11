@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { Kbd } from '@/components/ui/Kbd'
 import { errorMessage } from '@/lib/api'
+import { setCurrentWorkspace } from '@/lib/workspace'
 import { isTypingTarget, modKey, overlayOpen } from '@/lib/platform'
 import { useCanvas, useProject } from '@/lib/queries'
 import { ServicePanel } from '../service/ServicePanel'
@@ -23,6 +24,11 @@ export function ProjectPage() {
   const search = projectRoute.useSearch()
   const navigate = useNavigate({ from: projectRoute.fullPath })
   const project = useProject(projectId)
+  // Opening a project follows it into its workspace, so going back lists it with its neighbours.
+  const workspaceId = project.data?.project.workspaceId
+  useEffect(() => {
+    if (workspaceId) setCurrentWorkspace(workspaceId)
+  }, [workspaceId])
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [dropping, setDropping] = useState(false)
 

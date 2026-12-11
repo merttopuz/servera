@@ -552,21 +552,15 @@ func pgDataOf(vars map[string]string) string {
 
 // ---- API ---------------------------------------------------------------------------------
 
-// isInstanceAdmin: the owner of any workspace administers installation-wide settings.
+// isInstanceAdmin: the user who administers the installation (ADR 0042), not merely the owner of a
+// workspace, which anyone can create.
 func (s *Server) isInstanceAdmin(r *http.Request) bool {
-	if principal(r.Context()).Scope.restricted() {
+	p := principal(r.Context())
+	if p == nil || p.Scope.restricted() {
 		return false // restricted tokens never administer the installation
 	}
-	wss, err := s.store.UserWorkspaces(r.Context(), principal(r.Context()).UserID)
-	if err != nil {
-		return false
-	}
-	for _, w := range wss {
-		if w.Role == "owner" {
-			return true
-		}
-	}
-	return false
+	admin, err := s.store.IsAdmin(r.Context(), p.UserID)
+	return err == nil && admin
 }
 
 // redactedTarget hides secrets when a target is shown in the UI.

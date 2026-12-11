@@ -2,7 +2,7 @@ import { Database } from 'lucide-react'
 import { useState } from 'react'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '@/components/ui/Tabs'
-import { useIsOwner } from '@/lib/queries'
+import { useIsAdmin } from '@/lib/queries'
 import type { ServicePanelContext } from '../service/ServicePanel'
 import { HealthView } from './HealthView'
 import { MongoData } from './MongoData'
@@ -30,7 +30,7 @@ function engineOf(template: string): BrowserEngine | null {
 export function DatabaseTab({ ctx }: { ctx: ServicePanelContext }) {
   const { service, deployment } = ctx.node
   const envId = ctx.environment.id
-  const canEdit = useIsOwner()
+  const canEdit = useIsAdmin()
   const storeKey = `servera.db-view.${service.id}`
   const [view, setView] = useState<View>(() => (sessionStorage.getItem(storeKey) as View) || 'data')
   const engine = engineOf(service.template)

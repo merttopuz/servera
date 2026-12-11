@@ -3,6 +3,7 @@
 import type { References } from './references'
 import type {
   AccountSecurity,
+  Workspace,
   PreviewSettings,
   ProjectPreviews,
   TwoStepSetup,
@@ -134,10 +135,14 @@ export function onUnauthorized(fn: () => void) {
   unauthorizedHandler = fn
 }
 
-async function request<T>(method: Method, path: string, opts: { body?: unknown; query?: Query } = {}): Promise<T> {
+async function request<T>(method: Method, path: string, opts: { body?: unknown; query?: Query; blob?: Blob } = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  let body: string | undefined
-  if (opts.body !== undefined) {
+  let body: string | Blob | undefined
+  if (opts.blob) {
+    // Bytes as they are (a workspace logo), with their own type.
+    headers['Content-Type'] = opts.blob.type || 'application/octet-stream'
+    body = opts.blob
+  } else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(opts.body)
   }
@@ -218,8 +223,15 @@ export const api = {
 
   // projects
   projects: () => request<ProjectListItem[]>('GET', '/projects'),
-  createProject: (input: { name: string; description?: string }) =>
+  createProject: (input: { name: string; description?: string; workspaceId?: UUID }) =>
     request<{ project: Project; environment: Environment }>('POST', '/projects', { body: input }),
+  moveProject: (id: UUID, workspaceId: UUID) => request<void>('POST', `/projects/${id}/move`, { body: { workspaceId } }),
+  // workspaces (ADR 0042)
+  createWorkspace: (name: string) => request<Workspace>('POST', '/workspaces', { body: { name } }),
+  renameWorkspace: (id: UUID, name: string) => request<void>('PATCH', `/workspaces/${id}`, { body: { name } }),
+  deleteWorkspace: (id: UUID) => request<void>('DELETE', `/workspaces/${id}`),
+  setWorkspaceLogo: (id: UUID, png: Blob) => request<void>('PUT', `/workspaces/${id}/logo`, { blob: png }),
+  deleteWorkspaceLogo: (id: UUID) => request<void>('DELETE', `/workspaces/${id}/logo`),
   project: (id: UUID) => request<ProjectDetail>('GET', `/projects/${id}`),
   updateProject: (id: UUID, input: { name?: string; description?: string }) =>
     request<Project>('PATCH', `/projects/${id}`, { body: input }),

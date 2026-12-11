@@ -16,6 +16,7 @@ import { useToggleFavorite } from '@/lib/favorites'
 import { relativeTime } from '@/lib/format'
 import { isTypingTarget } from '@/lib/platform'
 import { useProjects } from '@/lib/queries'
+import { useWorkspace } from '@/lib/workspace'
 import type { EnvironmentSummary, ProjectListItem, SourceConfig } from '@/lib/types'
 import { ImportRailwayDialog } from './ImportRailwayDialog'
 
@@ -69,7 +70,9 @@ export function ProjectsPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const all = useMemo(() => projects.data ?? [], [projects.data])
+  // The current workspace's projects (ADR 0042); search and status in the bar cover every workspace.
+  const { current } = useWorkspace()
+  const all = useMemo(() => (projects.data ?? []).filter((p) => !current || p.workspaceId === current.id), [projects.data, current])
   const failing = all.filter((p) => p.failing > 0).length
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -181,7 +184,12 @@ export function ProjectsPage() {
         ) : projects.isError ? (
           <ErrorState message={errorMessage(projects.error)} onRetry={() => void projects.refetch()} />
         ) : all.length === 0 ? (
-          <FirstRun onNew={newProject} onImport={() => setImportOpen(true)} />
+          <FirstRun
+            onNew={newProject}
+            onImport={() => setImportOpen(true)}
+            // A new workspace of someone with projects elsewhere is not their first app.
+            workspace={(projects.data ?? []).length > 0 ? current?.name : undefined}
+          />
         ) : list.length === 0 ? (
           <p className="py-20 text-center text-[14px] text-fg-muted">No projects match “{query}”.</p>
         ) : (
@@ -427,13 +435,18 @@ function ProjectTable({ projects, onStar }: { projects: ProjectListItem[]; onSta
   )
 }
 
-/** An empty installation shows the first step, with every way in (experience.md, "First run"). */
-function FirstRun({ onNew, onImport }: { onNew: () => void; onImport: () => void }) {
+/**
+ * An empty installation shows the first step, with every way in (experience.md, "First run"); an
+ * empty workspace of someone with projects elsewhere, the same ways in under its own name.
+ */
+function FirstRun({ onNew, onImport, workspace }: { onNew: () => void; onImport: () => void; workspace?: string }) {
   return (
     <div className="mx-auto mt-16 max-w-[620px] text-center animate-rise">
-      <h2 className="text-[22px] font-semibold">Put your first app online</h2>
+      <h2 className="text-[22px] font-semibold">{workspace ? `${workspace} has no projects yet` : 'Put your first app online'}</h2>
       <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-fg-muted">
-        A project holds an app and everything it needs: databases, buckets, domains and environments.
+        {workspace
+          ? 'Start one here, or move a project in from its settings.'
+          : 'A project holds an app and everything it needs: databases, buckets, domains and environments.'}
       </p>
       <div className="mt-8 grid grid-cols-2 gap-4 text-left">
         <FirstRunChoice icon={<Plus className="size-5" />} title="New Project" text="Deploy a GitHub repository, a container image or a database." onClick={onNew} />

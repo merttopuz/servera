@@ -4,7 +4,7 @@ import { Check, ChevronRight, X } from 'lucide-react'
 import { IconButton } from '@/components/ui/IconButton'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { keys, useIsOwner } from '@/lib/queries'
+import { keys, useIsAdmin } from '@/lib/queries'
 import { SETUP_ITEMS } from './steps'
 
 /**
@@ -13,7 +13,7 @@ import { SETUP_ITEMS } from './steps'
  */
 export function SetupChecklist() {
   const qc = useQueryClient()
-  const isOwner = useIsOwner()
+  const isOwner = useIsAdmin()
   const list = useQuery({ queryKey: keys.checklist, queryFn: api.checklist, enabled: isOwner })
   const dismiss = useMutation({
     mutationFn: () => api.setChecklistDismissed(true),
