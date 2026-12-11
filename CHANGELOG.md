@@ -13,6 +13,11 @@ How to write an entry:
 
 ## Unreleased
 
+### Added
+
+- **NocoDB template.** Spreadsheet views, forms and an API over your tables, in one step: NocoDB on
+  Postgres, with its first admin created at start.
+
 ## v0.1.0-rc.10 (2026-12-11)
 
 ### Added
