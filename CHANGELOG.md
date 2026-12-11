@@ -13,6 +13,11 @@ How to write an entry:
 
 ## Unreleased
 
+### Added
+
+- **Vaultwarden template.** A password manager that works with the Bitwarden apps, in one step:
+  Vaultwarden on Postgres, with sign-up closed and accounts invited from its admin page.
+
 ## v0.1.0-rc.10 (2026-12-11)
 
 ### Added
