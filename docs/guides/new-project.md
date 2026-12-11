@@ -31,6 +31,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Ghost | Ghost (with a volume), MySQL 8.4 | MIT |
 | WordPress | WordPress (with a volume), MySQL 8.4 | GPL-2.0 |
 | Directus | Directus (with a volume), Postgres | BSL-1.1 |
+| Vaultwarden | Vaultwarden (with a volume), Postgres | AGPL-3.0 |
 | NocoDB | NocoDB (with a volume), Postgres | Sustainable Use License |
 | GlitchTip | GlitchTip (with a volume), Postgres, Redis | MIT |
 
@@ -46,9 +47,19 @@ its emails go to its log until you set `EMAIL_URL` to an SMTP server. Its Postgr
 database's start command (Settings → Deploy), where it can be changed. WordPress's installer
 belongs to whoever opens the domain first, so finish it right after deploying. Its files live on
 the volume, which the image fills only while it is empty: from then on WordPress, its themes and
-its plugins update from its own dashboard, not through image updates. The same templates are
-in a project's **Add** palette, `servera add -t <key>` (`servera add -t list` lists them) and the
-`deploy-template` MCP tool. They are ordinary services afterwards: change anything.
+its plugins update from its own dashboard, not through image updates.
+
+Vaultwarden starts with sign-up closed, so nobody can make an account on it uninvited. Open
+`/admin` on its domain with the generated `ADMIN_TOKEN` (its Variables tab), invite your address
+under Users, then create the account at `/#/signup` with that address; without an SMTP server no
+invitation email is sent, and the invitation is what lets the address sign up. Vaultwarden logs a
+warning at every start that the token is in plain text, which is expected. To keep only a hash,
+open a shell with `servera ssh -s Vaultwarden`, run `/vaultwarden hash`, put its output in
+`ADMIN_TOKEN` and redeploy; `/admin` then asks for the password you typed.
+
+The same templates are in a project's **Add** palette, `servera add -t <key>`
+(`servera add -t list` lists them) and the `deploy-template` MCP tool. They are ordinary services
+afterwards: change anything.
 
 Each template is a Compose file in [`templates/`](../../templates/README.md), created exactly as
 importing that file would be ([ADR 0040](../adr/0040-templates-as-compose-files.md)); the README

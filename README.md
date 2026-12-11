@@ -29,8 +29,8 @@ automatic TLS, variables, logs, a clean dashboard) and drops the per-minute mete
   and address across deploys, restarts and moves, checked with long-running clients in Node, Bun,
   Python, Go and Java ([ADR 0028](docs/adr/0028-stable-service-addresses.md)).
 - **Start in one step**: a repository, a database, a Docker image or a template (n8n, Uptime Kuma,
-  Umami, Metabase, Gitea, Ghost, WordPress, Directus, NocoDB, GlitchTip) from one palette, with its
-  database wired by references.
+  Umami, Metabase, Gitea, Ghost, WordPress, Directus, Vaultwarden, NocoDB, GlitchTip) from one
+  palette, with its database wired by references.
 - **Domains with automatic TLS**, optionally set up through Cloudflare's API.
 - **A preview per pull request**: each open pull request runs its branch in an environment of its
   own, with empty databases and its own domains, linked on the pull request and deleted when it

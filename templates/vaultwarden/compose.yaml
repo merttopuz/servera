@@ -1,0 +1,37 @@
+# Vaultwarden with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it
+# too. Sign-up starts closed: open /admin with ADMIN_TOKEN (the app's variables) and invite yourself.
+x-servera:
+  name: Vaultwarden
+  description: A password manager that works with the Bitwarden apps, on Postgres.
+  category: Security
+  website: https://github.com/dani-garcia/vaultwarden
+  license: AGPL-3.0
+  icon: { color: "var(--fg)" }
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.37.5
+    x-servera: { name: Vaultwarden }
+    ports: ["80:80"]
+    environment:
+      DATABASE_URL: postgresql://vaultwarden:${POSTGRES_PASSWORD}@postgres:5432/vaultwarden
+      DOMAIN: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      SIGNUPS_ALLOWED: "false"
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+    volumes:
+      - data:/data
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: vaultwarden
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: vaultwarden
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  data:
+  postgres:

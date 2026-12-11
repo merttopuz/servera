@@ -15,6 +15,8 @@ How to write an entry:
 
 ### Added
 
+- **Vaultwarden template.** A password manager that works with the Bitwarden apps, in one step:
+  Vaultwarden on Postgres, with sign-up closed and accounts invited from its admin page.
 - **NocoDB template.** Spreadsheet views, forms and an API over your tables, in one step: NocoDB on
   Postgres, with its first admin created at start.
 

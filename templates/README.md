@@ -80,7 +80,7 @@ belong to their owners and only name the app a template deploys.
 
 | Template | Mark |
 | --- | --- |
-| n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost, WordPress, Directus | Simple Icons 16.40.0 |
+| n8n, Uptime Kuma, Umami, Metabase, Gitea, Ghost, WordPress, Directus, Vaultwarden | Simple Icons 16.40.0 |
 | NocoDB | NocoDB's mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/nocodb.svg) (Apache-2.0) |
 | GlitchTip | the "G" of GlitchTip's logo, from [glitchtip-frontend](https://gitlab.com/glitchtip/glitchtip-frontend/-/blob/master/src/assets/images/glitchtip-logo-v1.svg) (MIT) |
 
