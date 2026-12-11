@@ -32,11 +32,15 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | WordPress | WordPress (with a volume), MySQL 8.4 | GPL-2.0 |
 | Directus | Directus (with a volume), Postgres | BSL-1.1 |
 | Vaultwarden | Vaultwarden (with a volume), Postgres | AGPL-3.0 |
+| NocoDB | NocoDB (with a volume), Postgres | Sustainable Use License |
 | GlitchTip | GlitchTip (with a volume), Postgres, Redis | MIT |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
-`admin@example.com` with the generated `ADMIN_PASSWORD` (its Variables tab). GlitchTip's first
+`admin@example.com` with the generated `ADMIN_PASSWORD` (its Variables tab), and NocoDB's is
+`admin@example.com` with the generated `NC_ADMIN_PASSWORD`. NocoDB still lets anyone else sign up,
+as a viewer who sees only what they are invited to, until its super admin turns invite-only
+sign-up on under Account → App Settings: do that right after signing in. GlitchTip's first
 account is the one you sign up with; sign-up closes after it (`ENABLE_USER_REGISTRATION`), and
 its emails go to its log until you set `EMAIL_URL` to an SMTP server. Its Postgres starts with
 `-c max_locks_per_transaction=512`, which GlitchTip's migrations need; the option stays in the
