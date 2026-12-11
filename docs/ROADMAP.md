@@ -42,7 +42,7 @@ A milestone is done only when all of these hold:
 
 ---
 
-## Current state (2026-12-11): public preview, v0.1.0-rc.10
+## Current state (2026-12-11): public preview, v0.1.0-rc.11
 
 The repository is public under Apache-2.0, release candidates are published with signed images, and
 a staging installation runs on a real server. The work covers most of M1-M11; each milestone below

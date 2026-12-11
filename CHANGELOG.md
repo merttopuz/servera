@@ -13,17 +13,14 @@ How to write an entry:
 
 ## Unreleased
 
+## v0.1.0-rc.11 (2026-12-11)
+
 ### Added
 
-- **Grafana template.** Dashboards for metrics and logs, in one step: Grafana with its
-  data on a volume, its domain from the generated address, and a generated admin password.
-- **Vaultwarden template.** A password manager that works with the Bitwarden apps, in one step:
-  Vaultwarden on Postgres, with sign-up closed and accounts invited from its admin page.
-- **NocoDB template.** Spreadsheet views, forms and an API over your tables, in one step: NocoDB on
-  Postgres, with its first admin created at start.
-- **Eleven more templates:** Forgejo, Nextcloud, Mattermost, listmonk, Paperless-ngx, Keycloak,
-  Miniflux, Healthchecks, Open WebUI with Ollama, Meilisearch and Memos. Each creates its
-  first admin with a generated password where the app allows it, so no setup page is left open
+- **Fourteen more templates, 23 in all:** Vaultwarden, NocoDB and Grafana from contributors, and
+  Forgejo, Nextcloud, Mattermost, listmonk, Paperless-ngx, Keycloak, Miniflux, Healthchecks,
+  Open WebUI with Ollama, Meilisearch and Memos. Each creates its first admin with a generated
+  password where the app allows it, so no setup page is left open
   ([signing in](docs/guides/new-project.md#signing-in)).
 - **Workspaces.** The workspace's name in the bar is a menu: switch workspaces, make one, rename or
   delete one, give one a logo, and move a project between them from its settings. Someone with one
@@ -48,7 +45,6 @@ How to write an entry:
   installation's settings belong to whoever set Servera up (and, on an upgrade, to whoever owns a
   workspace today), so making a workspace never hands them out. Project slugs are now unique across
   the installation, as generated domains are made of them.
-
 - **A server is sent what to run only when it changed.** The control plane used to send every server
   its full desired state every 15 seconds; it now sends it when something differs, and to several
   servers at once, so one slow server no longer holds the others' updates back.
@@ -64,6 +60,20 @@ How to write an entry:
 - **Settings no longer shifts sideways between panes.** A pane taller than the window (Backups,
   Account) showed a scrollbar the short ones did not, which narrowed the page and moved it a few
   pixels; the scrollbar's space is now kept on every pane.
+
+### Upgrade notes
+
+- **The person who owns your workspace today administers the installation after the upgrade**, as
+  before; nothing to do. From now on only the administrator creates workspaces.
+- **Every existing workspace keeps using every GitHub account** of the App and
+  `SERVERA_GITHUB_TOKEN`. Once you have several workspaces, say which accounts each may use in
+  Settings → GitHub → Workspaces.
+- Custom hostnames under the installation's own domain can now be chosen by the administrator only;
+  domains already set up keep working.
+- A database's shell (`servera ssh` into a database), image and start command now need the admin
+  role in the workspace; members keep deploying and changing everything else.
+- With several servers, run Upgrade Servers: the change that starts s6-overlay images is in the
+  agent.
 
 ## v0.1.0-rc.10 (2026-12-11)
 
