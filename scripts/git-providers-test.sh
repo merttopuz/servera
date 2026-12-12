@@ -10,7 +10,11 @@
 #      commit gets Servera's status
 #   5. a push that is not signed with the hook's secret is refused
 #   6. a workspace not given the connection cannot build the private repository
-#   7. removing the connection removes the webhook and the workspace's grant
+#   7. a pull request gets a preview environment running its branch, with Servera's comment on it,
+#      and closing it deletes the preview (ADR 0045)
+#   8. Wait for CI: a push waits for the commit's CI status, deploys when it passes and is skipped
+#      when it fails
+#   9. removing the connection removes the webhook and the workspace's grant
 #
 # GitLab's API is covered by internal/server/gitconn_test.go; a real GitLab is too heavy here.
 # The servers answer over plain HTTP on the stack's network (private, ADR 0044); the services run
@@ -152,17 +156,25 @@ for kind in "${KINDS[@]}"; do
     sleep 2
   done
   [[ $hook == *"/api/v1/git/$CID/push"* ]] && ok "Servera made the repository's webhook" || fail "no webhook: $hook"
-  (cd "$SRC" && echo "v2 $STAMP" >index.html && git commit -qam v2 && git push -q "http://servera:$TOKEN@127.0.0.1:$PORT/servera/$REPO.git" main)
-  SHA=$(cd "$SRC" && git rev-parse HEAD)
-  pushed=$(date +%s)
-  dep=""
-  for _ in $(seq 1 20); do
-    dep=$(api GET "/services/$S/deployments?environment=$E" | json "next((x['id'] for x in d if x['source'].get('commit')=='$SHA'), '')")
-    [ -n "$dep" ] && break
-    sleep 1
+  # Polling (every 30 s) may see a push a moment before its webhook arrives; the deploy happens
+  # either way, so a push polling caught is tried once more to show the webhook's.
+  via="" dep="" took=0
+  for attempt in 1 2 3; do
+    (cd "$SRC" && echo "v2 $STAMP" >index.html && echo "$attempt" >attempt && git add -A && git commit -qm "v2 ($attempt)" &&
+      git push -q "http://servera:$TOKEN@127.0.0.1:$PORT/servera/$REPO.git" main)
+    SHA=$(cd "$SRC" && git rev-parse HEAD)
+    pushed=$(date +%s)
+    dep=""
+    for _ in $(seq 1 20); do
+      dep=$(api GET "/services/$S/deployments?environment=$E" | json "next((x['id'] for x in d if x['source'].get('commit')=='$SHA'), '')")
+      [ -n "$dep" ] && break
+      sleep 1
+    done
+    took=$(($(date +%s) - pushed))
+    via=$(psql -c "SELECT data->>'via' FROM audit_log WHERE action='deployment.push' AND target_id='${dep:-00000000-0000-0000-0000-000000000000}' LIMIT 1")
+    [ "$via" = webhook ] && break
+    sleep 5
   done
-  took=$(($(date +%s) - pushed))
-  via=$(psql -c "SELECT data->>'via' FROM audit_log WHERE action='deployment.push' AND target_id='${dep:-00000000-0000-0000-0000-000000000000}' LIMIT 1")
   [ -n "$dep" ] && [ "$via" = webhook ] && ok "the push made a deployment through the webhook in ${took}s" || fail "no webhook deployment of the push (via=$via, ${took}s)"
   for _ in $(seq 1 120); do
     st=$(api GET "/services/$S/deployments?environment=$E" | json "next((x['status'] for x in d if x['id']=='$dep'), '')")
@@ -184,6 +196,100 @@ for kind in "${KINDS[@]}"; do
     sleep 2
   done
   [[ $statuses == *"servera/web"*success* ]] && ok "the commit shows Servera's status: $statuses" || fail "commit statuses: $statuses"
+
+  step "$kind: a pull request preview"
+  api PUT "/projects/$P/previews" '{"enabled":true}' >/dev/null
+  (cd "$SRC" && git checkout -q -b feature && echo "pr $STAMP" >index.html && git commit -qam "pr" &&
+    git push -q "http://servera:$TOKEN@127.0.0.1:$PORT/servera/$REPO.git" feature && git checkout -q main)
+  PR=$(curl -sf "${H[@]}" -X POST "$GAPI/repos/servera/$REPO/pulls" -d '{"head":"feature","base":"main","title":"Try it"}' | json 'd["number"]')
+  opened=$(date +%s)
+  PENV=""
+  for _ in $(seq 1 40); do
+    PENV=$(api GET "/projects/$P/previews" | json "next((p['environmentId'] for p in d['previews'] if p['number']==$PR and p['state']=='active'), '')")
+    [ -n "$PENV" ] && break
+    sleep 2
+  done
+  [ -n "$PENV" ] && ok "pull request #$PR got a preview environment in $(($(date +%s) - opened))s" || fail "no preview for #$PR"
+  if [ -n "$PENV" ]; then
+    pst=""
+    for _ in $(seq 1 100); do
+      pst=$(api GET "/services/$S/deployments?environment=$PENV" | json 'd[0]["status"] if d else ""')
+      case $pst in active | failed | crashed) break ;; esac
+      sleep 3
+    done
+    PHOST=$(api GET "/services/$S/domains?environment=$PENV" | json 'd[0]["hostname"] if d else ""')
+    body=""
+    for _ in $(seq 1 10); do
+      body=$(curl -s --resolve "$PHOST:80:127.0.0.1" "http://$PHOST/")
+      [ "$body" = "pr $STAMP" ] && break
+      sleep 1
+    done
+    [ "$body" = "pr $STAMP" ] && ok "the preview runs the pull request's branch on its own domain" || fail "the preview answers: $body ($pst)"
+    comment=""
+    for _ in $(seq 1 15); do
+      comment=$(curl -sf "${H[@]}" "$GAPI/repos/servera/$REPO/issues/$PR/comments" | json '" ".join(c["body"] for c in d)')
+      [[ $comment == *"Servera preview"*"$PHOST"* ]] && break
+      sleep 2
+    done
+    [[ $comment == *"Servera preview"*"$PHOST"* ]] && ok "Servera's comment on the pull request links the preview" || fail "comment: ${comment:0:200}"
+    curl -sf "${H[@]}" -X PATCH "$GAPI/repos/servera/$REPO/pulls/$PR" -d '{"state":"closed"}' >/dev/null
+    gone=""
+    for _ in $(seq 1 40); do
+      gone=$(api GET "/projects/$P/previews" | json "sum(1 for p in d['previews'] if p['number']==$PR)")
+      [ "$gone" = 0 ] && break
+      sleep 2
+    done
+    envs=$(api GET "/projects/$P" | json "sum(1 for e in d['environments'] if e['id']=='$PENV')")
+    [ "$gone" = 0 ] && [ "$envs" = 0 ] && ok "closing the pull request deleted the preview and its environment" || fail "the preview stayed ($gone, $envs)"
+    closed=$(curl -sf "${H[@]}" "$GAPI/repos/servera/$REPO/issues/$PR/comments" | json '" ".join(c["body"] for c in d)')
+    [[ $closed == *"was closed"* ]] && ok "and the comment says so" || fail "the comment after closing: ${closed:0:200}"
+  fi
+  api PUT "/projects/$P/previews" '{"enabled":false}' >/dev/null
+
+  step "$kind: Wait for CI"
+  CFG=$(api GET "/services/$S/config?environment=$E" | python3 -c "import sys,json; d=json.load(sys.stdin); d['source']['waitForCI']=True; print(json.dumps(d))")
+  api PUT "/services/$S/config?environment=$E" "$CFG" >/dev/null
+  ci_push() { # ci_push TEXT: pushes a commit and prints its sha
+    (cd "$SRC" && echo "$1" >index.html && git commit -qam "$1" && git push -q "http://servera:$TOKEN@127.0.0.1:$PORT/servera/$REPO.git" main && git rev-parse HEAD)
+  }
+  ci_status() { curl -sf "${H[@]}" -X POST "$GAPI/repos/servera/$REPO/statuses/$1" -d "{\"state\":\"$2\",\"context\":\"ci/test\"}" >/dev/null; }
+  answers() { # answers TEXT: the app answers TEXT within ten seconds
+    for _ in $(seq 1 20); do
+      [ "$(curl -s --resolve "$HOST:80:127.0.0.1" "http://$HOST/")" = "$1" ] && return 0
+      sleep 0.5
+    done
+    return 1
+  }
+  dep_of() { api GET "/services/$S/deployments?environment=$E" | json "next(((x['status'], x.get('statusDetail','')) for x in d if x['source'].get('commit')=='$1'), ('', ''))"; }
+  SHA=$(ci_push "v4 $STAMP")
+  ci_status "$SHA" pending
+  st=""
+  for _ in $(seq 1 20); do
+    st=$(dep_of "$SHA")
+    [[ $st == *waiting* ]] && break
+    sleep 1
+  done
+  sleep 5
+  st=$(dep_of "$SHA")
+  [[ $st == *"'waiting'"*"ci/test"* ]] && ok "the push waits for its CI: $st" || fail "the push did not wait for CI: $st"
+  ci_status "$SHA" success
+  for _ in $(seq 1 60); do
+    st=$(dep_of "$SHA")
+    [[ $st == *"'active'"* ]] && break
+    sleep 2
+  done
+  [[ $st == *"'active'"* ]] && answers "v4 $STAMP" && ok "CI passed: the push deployed" || fail "after CI passed: $st"
+  SHA=$(ci_push "v5 $STAMP")
+  sleep 3
+  ci_status "$SHA" failure
+  for _ in $(seq 1 30); do
+    st=$(dep_of "$SHA")
+    [[ $st == *"'skipped'"* ]] && break
+    sleep 2
+  done
+  [[ $st == *"'skipped'"*"CI failed: ci/test"* ]] && answers "v4 $STAMP" && ok "CI failed: the push was skipped, v4 still runs" || fail "after CI failed: $st"
+  CFG=$(api GET "/services/$S/config?environment=$E" | python3 -c "import sys,json; d=json.load(sys.stdin); d['source']['waitForCI']=False; print(json.dumps(d))")
+  api PUT "/services/$S/config?environment=$E" "$CFG" >/dev/null
 
   step "$kind: what is refused"
   BODYP='{"ref":"refs/heads/main","after":"'"$SHA"'","repository":{"full_name":"servera/'"$REPO"'"}}'

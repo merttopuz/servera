@@ -20,6 +20,9 @@ How to write an entry:
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the
   commit. A server on your own network may use plain HTTP. With several workspaces, each uses the
   servers the administrator gives it ([guide](docs/guides/git-servers.md)).
+- **Previews and Wait for CI on GitLab, Gitea and Forgejo.** Each open merge request (GitLab) or
+  pull request (Gitea, Forgejo) gets a preview environment with a comment linking it, as on
+  GitHub, and Wait for CI reads the commit's pipeline jobs and statuses before a push deploys.
 
 ### Changed
 
