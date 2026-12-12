@@ -166,7 +166,8 @@ loses data. The release candidates move toward it on four tracks; 1.0 ships when
 **Breadth**
 - ✅ GitLab and Gitea/Forgejo as well as GitHub: the repository picker, private builds, deploys on
   push and commit statuses ([guide](guides/git-servers.md), [ADR 0044](adr/0044-gitlab-gitea-forgejo.md))
-- ○ Merge request previews and Wait for CI on GitLab, Gitea and Forgejo
+- ✅ Merge request previews and Wait for CI on GitLab, Gitea and Forgejo
+  ([ADR 0045](adr/0045-previews-and-ci-on-every-git-host.md))
 - ○ 25 or more templates, most from contributors ([templates/README.md](../templates/README.md))
 - ○ Sign-in through an identity provider (OIDC) for teams
 

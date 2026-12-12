@@ -1,0 +1,42 @@
+# Docmost with its Postgres and Redis. A Servera template (templates/README.md); `docker compose up`
+# runs it too. The first visit creates the workspace and its owner, so open its domain right after
+# deploying and make your account: whoever gets there first becomes the owner.
+x-servera:
+  name: Docmost
+  description: Collaborative wiki and documentation, with spaces, pages and permissions, on Postgres and Redis.
+  category: Productivity
+  website: https://docmost.com
+  license: AGPL-3.0
+  icon: { full: true }
+
+services:
+  docmost:
+    image: docmost/docmost:0.98.1
+    x-servera: { name: Docmost }
+    ports: ["3000:3000"]
+    environment:
+      APP_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      APP_SECRET: ${APP_SECRET}
+      DATABASE_URL: postgresql://docmost:${POSTGRES_PASSWORD}@postgres:5432/docmost
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - storage:/app/data/storage
+    depends_on: [postgres, redis]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: docmost
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: docmost
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  redis:
+    image: valkey/valkey:9
+    x-servera: { name: Redis }
+
+volumes:
+  storage:
+  postgres:

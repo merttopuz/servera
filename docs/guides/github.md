@@ -73,7 +73,7 @@ always open.
 ## Wait for CI
 
 With auto-deploy on, Settings → Source → Branch → **Wait for CI** makes a push wait for the commit's
-GitHub checks before it deploys:
+GitHub checks before it deploys (GitLab, Gitea and Forgejo: [their guide](git-servers.md#wait-for-ci)):
 
 - The deployment appears at once as **Waiting**, with the check it waits for.
 - When every check run and commit status has passed (success, neutral or skipped), it is queued and

@@ -177,9 +177,9 @@ func (s *Server) gitPush(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "unreadable body")
 		return
 	}
-	ev, ok := parseGitPush(c.Kind, r.Header, body)
-	if !ok {
-		w.WriteHeader(http.StatusNoContent) // another event (a ping, a tag): nothing to do
+	what, repo := gitEventOf(c.Kind, r.Header, body)
+	if what == "" {
+		w.WriteHeader(http.StatusNoContent) // another event (a ping, a tag, a comment): nothing to do
 		return
 	}
 	hooks, err := s.store.gitHooks(r.Context(), c.ID)
@@ -189,12 +189,27 @@ func (s *Server) gitPush(w http.ResponseWriter, r *http.Request) {
 	}
 	var hook *gitHook
 	for i := range hooks {
-		if strings.EqualFold(hooks[i].repo, ev.repo) {
+		if strings.EqualFold(hooks[i].repo, repo) {
 			hook = &hooks[i]
 		}
 	}
 	if hook == nil || !gitHookAuthentic(c.Kind, r.Header, body, hook.secret) {
-		writeError(w, http.StatusUnauthorized, "not a push from a webhook Servera made")
+		writeError(w, http.StatusUnauthorized, "not an event from a webhook Servera made")
+		return
+	}
+	switch what {
+	case "change": // a merge or pull request opened, changed or closed
+		s.kickPreviews()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	case "ci": // a pipeline or a commit status changed
+		s.kickCI()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	ev, ok := parseGitPush(c.Kind, r.Header, body)
+	if !ok {
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if ev.deleted {
@@ -236,6 +251,33 @@ func gitHookAuthentic(kind string, h http.Header, body []byte, secret string) bo
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	return hmac.Equal(got, mac.Sum(nil))
+}
+
+// gitEventOf says what a webhook delivery is: "push", "change" (a merge or pull request) or "ci" (a
+// GitLab pipeline, a Gitea commit status), with the repository it is about; "" for anything else.
+func gitEventOf(kind string, h http.Header, body []byte) (string, string) {
+	var p struct {
+		Project struct {
+			Path string `json:"path_with_namespace"`
+		} `json:"project"`
+		Repository struct {
+			FullName string `json:"full_name"`
+		} `json:"repository"`
+	}
+	if json.Unmarshal(body, &p) != nil {
+		return "", ""
+	}
+	if kind == gitKindGitLab {
+		what := map[string]string{"Push Hook": "push", "Merge Request Hook": "change", "Pipeline Hook": "ci"}[h.Get("X-Gitlab-Event")]
+		return what, p.Project.Path
+	}
+	event := h.Get("X-Gitea-Event")
+	if event == "" {
+		event = h.Get("X-Forgejo-Event")
+	}
+	// Only the event itself: "pull_request" also groups comments and reviews under other headers.
+	what := map[string]string{"push": "push", "pull_request": "change", "status": "ci"}[event]
+	return what, p.Repository.FullName
 }
 
 type gitPushEvent struct {

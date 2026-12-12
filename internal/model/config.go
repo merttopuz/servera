@@ -44,7 +44,7 @@ type SourceConfig struct {
 	RootDir    string   `json:"rootDir,omitempty"`    // monorepo subdirectory
 	WatchPaths []string `json:"watchPaths,omitempty"` // only deploy when these paths change
 	AutoDeploy bool     `json:"autoDeploy"`           // deploy on push
-	WaitForCI  bool     `json:"waitForCI,omitempty"`  // a push deploys once the commit's GitHub checks pass
+	WaitForCI  bool     `json:"waitForCI,omitempty"`  // a push deploys once the commit's CI passes (ADR 0045)
 	// Image source.
 	Image string `json:"image,omitempty"`
 }
