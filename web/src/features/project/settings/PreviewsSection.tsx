@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Select, Switch } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
+import { repoLabel } from '@/lib/github'
 import { relativeTime } from '@/lib/format'
 import { keys, useIsAdmin } from '@/lib/queries'
 import type { Environment, PreviewSettings, ProjectPreviews, PullRequestPreview } from '@/lib/types'
@@ -16,7 +17,10 @@ import { SectionHeader } from './SettingsPage'
 
 const LIMITS = [1, 2, 3, 5, 10, 20]
 
-/** Pull request previews (ADR 0041): an environment per open pull request, deleted when it closes. */
+/**
+ * Pull request previews (ADR 0041): an environment per open pull request (a merge request on
+ * GitLab), deleted when it closes, on GitHub, GitLab, Gitea and Forgejo (ADR 0045).
+ */
 export function PreviewsSection({ projectId, environments }: { projectId: string; environments: Environment[] }) {
   const qc = useQueryClient()
   const key = ['project', projectId, 'previews'] as const
@@ -45,14 +49,17 @@ export function PreviewsSection({ projectId, environments }: { projectId: string
   const live = d?.previews.filter((p) => p.state === 'active').length ?? 0
   const github = useQuery({ queryKey: ['settings', 'github'], queryFn: api.github, staleTime: 30_000 })
   const gh = github.data
-  // What previews need: a way to read GitHub, and a service built from one of its repositories.
-  const githubReady = !!(gh?.configured || gh?.staticToken || d?.github.token)
+  // What previews need: a way to read the repositories' Git server, and a service built from one.
   const hasRepo = (d?.repos.length ?? 0) > 0
+  // Some repository's change requests can be read: on GitHub, or through a connection.
+  const readable = !hasRepo || (d?.repos.length ?? 0) > (d?.unread?.length ?? 0)
+  const githubReady = !!(gh?.configured || gh?.staticToken || d?.github.token) && readable
   const ready = githubReady && hasRepo
-  // Repositories whose account the app is not installed on: private ones cannot be built, and
-  // pull requests are looked at only every five minutes.
+  // GitHub repositories whose account the app is not installed on: private ones cannot be built,
+  // and pull requests are looked at only every five minutes.
+  const githubRepos = (d?.repos ?? []).filter((r) => !r.includes('://'))
   const uninstalled = gh?.configured
-    ? [...new Set((d?.repos ?? []).map((r) => r.split('/')[0]))].filter(
+    ? [...new Set(githubRepos.map((r) => r.split('/')[0]))].filter(
         (owner) => !gh.installations?.some((i) => i.account.toLowerCase() === owner.toLowerCase()),
       )
     : []
@@ -123,6 +130,15 @@ export function PreviewsSection({ projectId, environments }: { projectId: string
             )}
           </section>
 
+          {ready && (d.unread?.length ?? 0) > 0 && (
+            <p className="flex items-start gap-3 px-1 text-[13px] leading-relaxed text-warning">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                Servera cannot read the pull or merge requests of {d.unread.map(repoLabel).join(', ')}: connect its Git server in Settings → Git
+                and give it to this workspace.
+              </span>
+            </p>
+          )}
           {ready && uninstalled.length > 0 && gh?.installUrl && (
             <p className="flex items-start gap-3 px-1 text-[13px] leading-relaxed text-warning">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -186,17 +202,19 @@ function Setup({
         <Step
           done={githubReady}
           pending={loading}
-          title="GitHub connected"
+          title="A Git server connected"
           text={
             githubReady
               ? 'Servera can read pull requests and clone their branches.'
-              : 'The GitHub App lets Servera see pull requests, clone their branches and show the preview on each one.'
+              : data.unread.length > 0
+                ? `Servera cannot read the pull or merge requests of ${data.unread.map(repoLabel).join(', ')}: connect its Git server and give it to this workspace.`
+                : 'GitHub, GitLab, Gitea or Forgejo, so Servera sees pull and merge requests, clones their branches and shows the preview on each one.'
           }
           action={
             !githubReady &&
             (owner ? (
               <Button size="sm" onClick={() => void navigate({ to: '/settings', hash: 'github' })}>
-                Connect GitHub
+                Connect a Git Server
               </Button>
             ) : (
               <span className="text-[12.5px] text-fg-subtle">Ask the installation's owner (Settings → Git).</span>
@@ -208,10 +226,10 @@ function Setup({
           title={`A service in ${base?.name ?? 'the base environment'} built from a repository`}
           text={
             hasRepo
-              ? `Pull requests to ${data.repos.join(', ')} get previews.`
+              ? `Pull requests to ${data.repos.map(repoLabel).join(', ')} get previews.`
               : connectable.length > 0
                 ? "A pull request's branch runs in place of the branch this service builds. Connect one to its repository:"
-                : 'The project has no app yet: add one from a GitHub repository, then come back.'
+                : 'The project has no app yet: add one from a Git repository, then come back.'
           }
         >
           {!hasRepo && connectable.length > 0 && (
@@ -280,9 +298,12 @@ function Step({
   )
 }
 
-/** Which repositories are watched, and how GitHub's news reaches Servera. */
+/** Which repositories are watched, and how their Git server's news reaches Servera. */
 function Watching({ data, syncing, onSync }: { data: ProjectPreviews; syncing: boolean; onSync: () => void }) {
-  const how = data.github.webhooks && data.github.token
+  const onGitHub = data.repos.some((r) => !r.includes('://'))
+  const how = !onGitHub
+    ? 'Servera looks every minute, and at once when the Git server can tell it.'
+    : data.github.webhooks && data.github.token
     ? 'GitHub tells Servera at once, and Servera looks every minute too.'
     : data.github.token
       ? 'Servera looks every minute: GitHub cannot reach this installation to tell it.'
@@ -295,8 +316,8 @@ function Watching({ data, syncing, onSync }: { data: ProjectPreviews; syncing: b
       <div className="min-w-0 flex-1 text-[13px] leading-relaxed">
         {data.repos.length === 0 ? (
           <p className="text-warning">
-            No service in {data.base?.name ?? 'the base environment'} builds from a GitHub repository, so there are no pull
-            requests to preview.
+            No service in {data.base?.name ?? 'the base environment'} builds from a repository, so there are no pull requests
+            to preview.
           </p>
         ) : (
           <p className="text-fg-muted">
@@ -304,7 +325,7 @@ function Watching({ data, syncing, onSync }: { data: ProjectPreviews; syncing: b
             {data.repos.map((r, i) => (
               <span key={r}>
                 {i > 0 && ', '}
-                <span className="font-medium text-fg">{r}</span>
+                <span className="font-medium text-fg">{repoLabel(r)}</span>
               </span>
             ))}{' '}
             aimed at the branch {data.base?.name} deploys. {how}
@@ -366,7 +387,7 @@ function PullRequests({ projectId, previews }: { projectId: string; previews: Pu
               href={p.url}
               target="_blank"
               rel="noreferrer"
-              aria-label={`Pull request #${p.number} on GitHub`}
+              aria-label={`Open #${p.number} where it is reviewed`}
               className="inline-flex size-8 items-center justify-center rounded-[8px] text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg"
             >
               <ExternalLink className="size-4" />

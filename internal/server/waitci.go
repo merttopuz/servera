@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 
@@ -14,9 +13,10 @@ import (
 )
 
 // Wait for CI: a push to a service that waits for CI makes a 'waiting' deployment. The waiter reads
-// the commit's GitHub check runs and commit statuses; it queues the deployment when they all pass
-// and skips it when one fails. A webhook for a finished check suite or a status wakes it at once;
-// otherwise it looks every ciPollInterval.
+// the commit's CI results from the repository's host (ADR 0045): GitHub's check runs and commit
+// statuses, or the commit statuses of a GitLab, Gitea or Forgejo connection. It queues the
+// deployment when they all pass and skips it when one fails. A webhook for finished CI wakes it at
+// once; otherwise it looks every ciPollInterval.
 
 const (
 	ciPollInterval = 20 * time.Second
@@ -72,53 +72,6 @@ func judgeCI(checks []ciCheck, age time.Duration) (ciVerdict, string) {
 
 // errCIUnreadable is a repository whose checks Servera may not read.
 var errCIUnreadable = errors.New("unreadable")
-
-// commitChecks lists a GitHub commit's check runs and commit statuses, leaving out the statuses
-// Servera posts itself (it would wait for its own deployment).
-func (s *Server) commitChecks(ctx context.Context, workspace uuid.UUID, repo, commit string) ([]ciCheck, error) {
-	owner, name, ok := repoOwner(repo)
-	if !ok {
-		return nil, errCIUnreadable
-	}
-	auth := ""
-	if tok := s.tokenForRepo(ctx, workspace, repo); tok != "" {
-		auth = "Bearer " + tok
-	}
-	var runs struct {
-		CheckRuns []struct {
-			Name       string `json:"name"`
-			Status     string `json:"status"`
-			Conclusion string `json:"conclusion"`
-		} `json:"check_runs"`
-	}
-	if err := s.github.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs?per_page=100", owner, name, commit), auth, nil, &runs); err != nil {
-		return nil, ciReadError(err)
-	}
-	var combined struct {
-		Statuses []struct {
-			Context string `json:"context"`
-			State   string `json:"state"`
-		} `json:"statuses"`
-	}
-	if err := s.github.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/%s/commits/%s/status?per_page=100", owner, name, commit), auth, nil, &combined); err != nil {
-		return nil, ciReadError(err)
-	}
-	out := make([]ciCheck, 0, len(runs.CheckRuns)+len(combined.Statuses))
-	for _, r := range runs.CheckRuns {
-		out = append(out, ciCheck{Name: r.Name, Status: r.Status, Conclusion: r.Conclusion})
-	}
-	for _, st := range combined.Statuses {
-		if strings.HasPrefix(st.Context, "servera/") {
-			continue
-		}
-		c := ciCheck{Name: st.Context, Status: "completed", Conclusion: st.State}
-		if st.State == "pending" {
-			c.Status = "pending"
-		}
-		out = append(out, c)
-	}
-	return out, nil
-}
 
 // ciReadError marks a refusal (no permission, no such repository) apart from a passing failure.
 func ciReadError(err error) error {
@@ -182,12 +135,18 @@ func (s *Server) checkWaitingDeployments(ctx context.Context) {
 	changed := false
 	for _, w := range list {
 		age := time.Since(w.created)
-		checks, err := s.commitChecks(ctx, s.workspaceOfDeployment(ctx, w.id), w.repo, w.commit)
+		var checks []ciCheck
+		host, err := s.hostOf(ctx, s.workspaceOfDeployment(ctx, w.id), w.repo, true)
+		if err == nil {
+			checks, err = host.commitChecks(ctx, w.commit)
+		}
 		var verdict ciVerdict
 		var detail string
 		switch {
+		case errors.Is(err, errNoHost):
+			verdict, detail = ciPass, "No CI to wait for: Servera does not read this repository's server"
 		case errors.Is(err, errCIUnreadable):
-			verdict, detail = ciFail, "Servera cannot read this commit's checks: give the GitHub App read access to Checks and Commit statuses"
+			verdict, detail = ciFail, "Servera cannot read this commit's checks: "+host.ciHint()
 		case err != nil:
 			s.log.Debug("wait for ci", "deployment", w.id, "err", err)
 			verdict, detail = ciWait, w.detail
@@ -223,18 +182,34 @@ func (s *Server) checkWaitingDeployments(ctx context.Context) {
 	}
 }
 
+// errStalePush: the service no longer follows what a push was for (its source changed meanwhile).
+var errStalePush = errors.New("the service's source changed since the push was seen")
+
 // createPushDeployment queues a deployment for a pushed commit, or makes it wait for the commit's CI
 // when the service asks for that. An older deployment still waiting for CI is replaced by it.
+//
+// It deploys the service's settings as they are now, not as the caller read them: the poller reads
+// every service at the start of a round, and Wait for CI switched on meanwhile must still hold the
+// push. A push for a repository or branch the service no longer follows is errStalePush.
 func (s *Server) createPushDeployment(ctx context.Context, d *Deployment) error {
+	inst, err := s.store.GetInstance(ctx, d.ServiceID, d.EnvironmentID)
+	if err != nil {
+		return err
+	}
+	cur := inst.Config.Source
+	if cur.Type != model.SourceRepo || !cur.AutoDeploy || !sameRepo(cur.Repo, d.Config.Source.Repo) || cur.Branch != d.Config.Source.Branch {
+		return errStalePush
+	}
+	d.Config = inst.Config
 	if d.Config.Source.WaitForCI && d.Config.Source.Type == model.SourceRepo {
-		if _, _, ok := repoOwner(d.Config.Source.Repo); ok {
+		if _, err := s.hostOf(ctx, s.workspaceOfService(ctx, d.ServiceID), d.Config.Source.Repo, true); err == nil {
 			d.Status, d.StatusDetail = "waiting", "Waiting for CI"
 		}
 	}
 	if err := s.store.CreateDeployment(ctx, d); err != nil {
 		return err
 	}
-	_, err := s.store.db.Exec(ctx, `UPDATE deployments SET status='skipped', status_detail='A newer commit replaced it', finished_at=now(), updated_at=now()
+	_, err = s.store.db.Exec(ctx, `UPDATE deployments SET status='skipped', status_detail='A newer commit replaced it', finished_at=now(), updated_at=now()
 		WHERE service_id=$1 AND environment_id=$2 AND status='waiting' AND id<>$3`, d.ServiceID, d.EnvironmentID, d.ID)
 	if d.Status == "waiting" {
 		s.kickCI()

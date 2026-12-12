@@ -8,11 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -75,7 +77,28 @@ func (f *fakeGit) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case p == "/api/v4/projects/acme%2Fsub%2Fapp/repository/compare":
 		j(`{"diffs":[{"old_path":"a.go","new_path":"a.go"},{"old_path":"old.txt","new_path":"new.txt"}]}`)
+	case p == "/api/v4/projects/acme%2Fsub%2Fapp/merge_requests" && r.URL.Query().Get("state") == "opened":
+		j(`[{"iid":3,"title":"Faster","web_url":"https://gl/mr/3","source_branch":"fast","target_branch":"main","sha":"aaa","source_project_id":10,"target_project_id":10,"author":{"username":"tayfun"}},
+		    {"iid":4,"title":"From a fork","web_url":"https://gl/mr/4","source_branch":"x","target_branch":"main","sha":"bbb","source_project_id":99,"target_project_id":10,"author":{"username":"someone"}}]`)
+	case p == "/api/v4/projects/acme%2Fsub%2Fapp/merge_requests/3/notes" && r.Method == http.MethodPost:
+		j(`{"id":91}`)
+	case p == "/api/v4/projects/acme%2Fsub%2Fapp/merge_requests/3/notes/91" && r.Method == http.MethodPut:
+		j(`{"id":91}`)
+	case p == "/api/v4/projects/acme%2Fsub%2Fapp/merge_requests/5/notes":
+		http.Error(w, `{"message":"403 Forbidden"}`, http.StatusForbidden)
+	case p == "/api/v4/projects/acme%2Fsub%2Fapp/repository/commits/abc/statuses":
+		j(`[{"name":"test","status":"success"},{"name":"lint","status":"failed","allow_failure":true},{"name":"deploy-docs","status":"manual"},
+		    {"name":"servera/web (production)","status":"running"},{"name":"build","status":"running"}]`)
 	// Gitea / Forgejo
+	case p == "/api/v1/repos/ayse/app/pulls" && r.URL.Query().Get("state") == "open":
+		j(`[{"number":4,"title":"Dark mode","html_url":"https://g/pr/4","user":{"login":"ayse"},"head":{"ref":"dark","sha":"ccc","repo":{"full_name":"ayse/app"}},"base":{"ref":"main","repo":{"full_name":"ayse/app","default_branch":"main"}}},
+		    {"number":5,"title":"Gone fork","html_url":"https://g/pr/5","user":{"login":"x"},"head":{"ref":"y","sha":"ddd","repo":null},"base":{"ref":"main","repo":{"full_name":"ayse/app","default_branch":"main"}}}]`)
+	case p == "/api/v1/repos/ayse/app/issues/4/comments" && r.Method == http.MethodPost:
+		j(`{"id":55}`)
+	case p == "/api/v1/repos/ayse/app/issues/comments/55" && r.Method == http.MethodPatch:
+		j(`{"id":55}`)
+	case p == "/api/v1/repos/ayse/app/commits/abc/status":
+		j(`{"state":"pending","statuses":[{"context":"ci/build","status":"success"},{"context":"ci/lint","status":"warning"},{"context":"servera/web (production)","status":"pending"},{"context":"ci/test","status":"pending"}]}`)
 	case p == "/api/v1/user":
 		if r.Header.Get("Authorization") != "token gtok" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -381,5 +404,108 @@ func TestHookFailure(t *testing.T) {
 	}
 	if got := hookFailure("acme/app", errors.New(strings.Repeat("x", 400))); len(got) > 170 {
 		t.Errorf("a long error is not shortened: %d", len(got))
+	}
+}
+
+// A GitLab connection's merge requests, preview note and CI results (ADR 0045).
+func TestGitLabChangesAndCI(t *testing.T) {
+	ctx := context.Background()
+	f, c := newFakeGit(t, gitKindGitLab, "glpat")
+	crs, err := c.openChanges(ctx, "acme/sub/app")
+	if err != nil || len(crs) != 2 {
+		t.Fatalf("openChanges = %+v, %v", crs, err)
+	}
+	if mr := crs[0]; mr.Number != 3 || mr.HeadRef != "fast" || mr.BaseRef != "main" || mr.DefaultBranch != "main" || mr.HeadSHA != "aaa" || mr.Author != "tayfun" || mr.Fork {
+		t.Errorf("merge request 3 = %+v", mr)
+	}
+	if !crs[1].Fork {
+		t.Error("a merge request from another project is a fork")
+	}
+	if id, err := c.writeComment(ctx, "acme/sub/app", 3, 0, "hello"); err != nil || id != 91 || f.bodies[len(f.bodies)-1]["body"] != "hello" {
+		t.Errorf("new note = %d, %v", id, err)
+	}
+	if id, err := c.writeComment(ctx, "acme/sub/app", 3, 91, "again"); err != nil || id != 91 {
+		t.Errorf("edited note = %d, %v", id, err)
+	}
+	h := &connHost{s: &Server{log: slog.New(slog.DiscardHandler)}, c: c, repo: "acme/sub/app"}
+	if id := h.writeComment(ctx, 5, 0, "x"); id != -1 {
+		t.Errorf("a refused note answers %d, want -1 (asked no more)", id)
+	}
+	checks, err := c.commitChecks(ctx, "acme/sub/app", "abc")
+	if err != nil || len(checks) != 4 {
+		t.Fatalf("commitChecks = %+v, %v (Servera's own status must be left out)", checks, err)
+	}
+	if v, why := judgeCI(checks, time.Minute); v != ciWait || why != "Waiting for build" {
+		t.Errorf("a running job holds the deployment: %v %q", v, why)
+	}
+	checks[3].Status, checks[3].Conclusion = "completed", "success"
+	if v, _ := judgeCI(checks, time.Minute); v != ciPass {
+		t.Error("a job allowed to fail and a manual job do not fail or hold CI")
+	}
+	if gitlabCheck("x", "failed", false).Conclusion != "failure" || gitlabCheck("x", "canceled", false).Conclusion != "cancelled" {
+		t.Error("a failed or canceled job fails CI")
+	}
+	if !strings.Contains(h.ciHint(), c.Name) || h.changeName() != "merge request" {
+		t.Error("GitLab's words")
+	}
+}
+
+// A Gitea or Forgejo connection's pull requests, preview comment and CI results (ADR 0045).
+func TestGiteaChangesAndCI(t *testing.T) {
+	ctx := context.Background()
+	_, c := newFakeGit(t, gitKindGitea, "gtok")
+	crs, err := c.openChanges(ctx, "ayse/app")
+	if err != nil || len(crs) != 2 || crs[0].Number != 4 || crs[0].HeadRef != "dark" || crs[0].Fork || crs[0].DefaultBranch != "main" {
+		t.Fatalf("openChanges = %+v, %v", crs, err)
+	}
+	if !crs[1].Fork {
+		t.Error("a pull request whose head repository is gone is a fork")
+	}
+	if id, err := c.writeComment(ctx, "ayse/app", 4, 0, "hi"); err != nil || id != 55 {
+		t.Errorf("new comment = %d, %v", id, err)
+	}
+	if id, err := c.writeComment(ctx, "ayse/app", 4, 55, "hi again"); err != nil || id != 55 {
+		t.Errorf("edited comment = %d, %v", id, err)
+	}
+	checks, err := c.commitChecks(ctx, "ayse/app", "abc")
+	if err != nil || len(checks) != 3 {
+		t.Fatalf("commitChecks = %+v, %v", checks, err)
+	}
+	if v, why := judgeCI(checks, time.Minute); v != ciWait || why != "Waiting for ci/test" {
+		t.Errorf("judge = %v %q", v, why)
+	}
+	if giteaCheck("x", "error").Conclusion != "failure" || giteaCheck("x", "warning").Conclusion != "neutral" {
+		t.Error("an error fails CI, a warning passes")
+	}
+	if (&connHost{c: c}).changeName() != "pull request" {
+		t.Error("Gitea's word")
+	}
+}
+
+// Webhook deliveries: a push, a change request or CI, and the repository they are about.
+func TestGitEventOf(t *testing.T) {
+	gl := func(event string) http.Header { return http.Header{"X-Gitlab-Event": {event}} }
+	gt := func(event string) http.Header { return http.Header{"X-Gitea-Event": {event}} }
+	glBody := []byte(`{"project":{"path_with_namespace":"acme/app"}}`)
+	gtBody := []byte(`{"repository":{"full_name":"ayse/app"}}`)
+	for _, c := range []struct {
+		kind       string
+		h          http.Header
+		body       []byte
+		what, repo string
+	}{
+		{gitKindGitLab, gl("Push Hook"), glBody, "push", "acme/app"},
+		{gitKindGitLab, gl("Merge Request Hook"), glBody, "change", "acme/app"},
+		{gitKindGitLab, gl("Pipeline Hook"), glBody, "ci", "acme/app"},
+		{gitKindGitLab, gl("Note Hook"), glBody, "", "acme/app"},
+		{gitKindGitea, gt("push"), gtBody, "push", "ayse/app"},
+		{gitKindGitea, gt("pull_request"), gtBody, "change", "ayse/app"},
+		{gitKindGitea, gt("status"), gtBody, "ci", "ayse/app"},
+		{gitKindGitea, gt("issue_comment"), gtBody, "", "ayse/app"},
+		{gitKindGitea, http.Header{"X-Forgejo-Event": {"pull_request"}}, gtBody, "change", "ayse/app"},
+	} {
+		if what, repo := gitEventOf(c.kind, c.h, c.body); what != c.what || (what != "" && repo != c.repo) {
+			t.Errorf("%v: %q %q, want %q %q", c.h, what, repo, c.what, c.repo)
+		}
 	}
 }

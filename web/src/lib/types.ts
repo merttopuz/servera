@@ -148,6 +148,8 @@ export interface ProjectPreviews {
   /** The base environment's app services and where they come from. */
   apps: Array<{ id: UUID; name: string; source: 'repo' | 'image' | ''; repo?: string }>
   github: { app: boolean; webhooks: boolean; token: boolean }
+  /** Repositories on a Git server no connection given to the workspace reads (ADR 0045). */
+  unread: string[]
 }
 
 export interface ProjectDetail {

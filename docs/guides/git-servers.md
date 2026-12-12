@@ -40,6 +40,8 @@ reaches them.
 | Deploying on push | a project webhook, `X-Gitlab-Token` | a repository webhook, signed with HMAC-SHA256 |
 | Commit statuses (`servera/<service> (<environment>)`) | `POST /statuses/:sha` | `POST /statuses/:sha` |
 | Changed files, for watch paths | the webhook; `GET /repository/compare` when checking | the webhook |
+| Previews | `GET /merge_requests`, merge request notes | `GET /pulls`, issue comments |
+| Wait for CI | `GET /repository/commits/:sha/statuses` | `GET /commits/:sha/status` |
 
 Tokens are never written to disk or logs, and Servera removes them from any error it shows.
 
@@ -77,10 +79,27 @@ Only an administrator adds a connection, and only through a connection does Serv
 address: a repository address a member types is fetched through the same guard as any other
 outside request, and never reaches the installation's own network.
 
-## Not yet
+## Previews
 
-Pull request previews ([guide](previews.md)) and Wait for CI work with GitHub only for now; merge
-requests on GitLab and pull requests on Gitea and Forgejo come later.
+[Pull request previews](previews.md) work as on GitHub: each open merge request (GitLab) or pull
+request (Gitea, Forgejo) aimed at the branch a service builds gets an environment running its
+branch, deleted when it is closed or merged, and Servera keeps one note or comment on it with the
+preview's links. A change request from a fork gets none. The token needs to write comments (`api`
+on GitLab, repository write on Gitea and Forgejo); without it the commit statuses carry the links
+([ADR 0045](../adr/0045-previews-and-ci-on-every-git-host.md)).
+
+## Wait for CI
+
+Settings → Source → Branch → **Wait for CI** makes a push wait for the commit's CI before it deploys,
+as on GitHub ([how it decides](github.md#wait-for-ci)). Servera reads the commit's statuses:
+
+- **GitLab:** every pipeline job and every status another CI posted. A job allowed to fail does not
+  fail it; a manual or skipped job does not hold it.
+- **Gitea, Forgejo:** every commit status, from Actions or another CI. A warning passes.
+
+A pipeline finishing (GitLab) or a status changing (Gitea) wakes Servera at once through the
+webhook; otherwise, and always on Forgejo, which has no status event, Servera looks every 20
+seconds.
 
 ## Upgrade note
 
