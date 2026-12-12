@@ -1,0 +1,38 @@
+# Wiki.js with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it
+# too. Wiki.js 2 creates its admin in a setup page on the first visit and cannot take it from
+# variables: open the domain right after deploying and finish setup (an email, a password and the
+# site URL) before anyone else does.
+x-servera:
+  name: Wiki.js
+  description: A wiki with a visual and a Markdown editor, versioned pages and search, on Postgres.
+  category: Content
+  website: https://js.wiki
+  license: AGPL-3.0
+  icon: { full: true }
+
+services:
+  wikijs:
+    image: ghcr.io/requarks/wiki:2
+    x-servera: { name: Wiki.js }
+    ports: ["3000:3000"]
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: wikijs
+      DB_PASS: ${POSTGRES_PASSWORD}
+      DB_NAME: wikijs
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: wikijs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: wikijs
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:

@@ -90,6 +90,7 @@ belong to their owners and only name the app a template deploys.
 | Memos | Memos' small mark, from [usememos/memos](https://github.com/usememos/memos/blob/main/web/public/logo-small.svg) (MIT) |
 | NocoDB | NocoDB's mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/nocodb.svg) (Apache-2.0) |
 | GlitchTip | the "G" of GlitchTip's logo, from [glitchtip-frontend](https://gitlab.com/glitchtip/glitchtip-frontend/-/blob/master/src/assets/images/glitchtip-logo-v1.svg) (MIT) |
+| Wiki.js | its mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/wikijs.svg) (Apache-2.0) |
 
 ## Adding a template
 

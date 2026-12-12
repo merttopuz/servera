@@ -15,6 +15,9 @@ How to write an entry:
 
 ### Added
 
+- **Wiki.js template.** A wiki with a visual and a Markdown editor, on Postgres. Its admin is made
+  on the setup page, so finish it right after deploying
+  ([signing in](docs/guides/new-project.md#signing-in)).
 - **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
   access token, their repositories show in the repository picker, private ones build, every push
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the
