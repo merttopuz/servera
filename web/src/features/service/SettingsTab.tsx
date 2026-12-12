@@ -553,13 +553,13 @@ function SourceSettings({ draft, ctx }: { draft: Draft; ctx: ServicePanelContext
                   {c.source.autoDeploy ? 'Disable' : 'Enable'}
                 </Button>
               </div>
-              {/* Waiting for CI reads GitHub's checks; other servers' pipelines come later (ADR 0044). */}
-              {c.source.autoDeploy && (repoProvider(repo) === 'github' || c.source.waitForCI) && (
+              {/* GitHub's checks, GitLab's pipeline jobs, Gitea's and Forgejo's statuses (ADR 0045). */}
+              {c.source.autoDeploy && (
                 <div className="flex items-center gap-3 border-t border-border bg-[color-mix(in_srgb,var(--fg)_2%,transparent)] py-2.5 pr-3 pl-4">
                   <ShieldCheck className={cn('size-[18px] shrink-0', c.source.waitForCI ? 'text-fg' : 'text-fg-subtle')} aria-hidden />
                   <div className="min-w-0 flex-1">
                     <p className={cn('text-[14px]', !c.source.waitForCI && 'text-fg-muted')}>
-                      {c.source.waitForCI ? 'Waits for GitHub checks to pass' : 'Deploys without waiting for CI'}
+                      {c.source.waitForCI ? 'Waits for CI to pass' : 'Deploys without waiting for CI'}
                     </p>
                     {c.source.waitForCI && <p className="mt-0.5 text-[12.5px] text-fg-muted">A push whose checks fail is skipped.</p>}
                   </div>

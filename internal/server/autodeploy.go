@@ -136,7 +136,9 @@ func (s *Server) checkForNewCommit(ctx context.Context, client *http.Client, in 
 	d := Deployment{ServiceID: in.ServiceID, EnvironmentID: in.EnvironmentID, Trigger: "push",
 		Config: in.Config, Source: DeploymentSource{Repo: in.Config.Source.Repo, Branch: in.Config.Source.Branch, Commit: head}}
 	if err := s.createPushDeployment(ctx, &d); err != nil {
-		s.log.Error("auto-deploy: create deployment", "err", err)
+		if !errors.Is(err, errStalePush) {
+			s.log.Error("auto-deploy: create deployment", "err", err)
+		}
 		return
 	}
 	s.log.Info("auto-deploy: new commit", "service", in.ServiceID, "commit", head[:min(7, len(head))])

@@ -15,6 +15,15 @@ How to write an entry:
 
 ### Added
 
+- **Wiki.js template.** A wiki with a visual and a Markdown editor, on Postgres. Its admin is made
+  on the setup page, so finish it right after deploying
+  ([signing in](docs/guides/new-project.md#signing-in)).
+- **Docmost template.** Collaborative wiki and documentation, with spaces, pages and permissions,
+  on Postgres and Redis. The first visit creates the workspace and its owner, so open its domain
+  right after deploying ([signing in](docs/guides/new-project.md#signing-in)).
+- **Activepieces template.** No-code automation with hundreds of integrations, in one step:
+  Activepieces on Postgres and Redis, where the first account is the admin and others join by
+  invitation.
 - **Ghostfolio template.** A private dashboard for stocks, ETFs and crypto across your accounts,
   in one step: Ghostfolio on Postgres and Redis, where the first account is the admin.
 - **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
@@ -22,6 +31,9 @@ How to write an entry:
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the
   commit. A server on your own network may use plain HTTP. With several workspaces, each uses the
   servers the administrator gives it ([guide](docs/guides/git-servers.md)).
+- **Previews and Wait for CI on GitLab, Gitea and Forgejo.** Each open merge request (GitLab) or
+  pull request (Gitea, Forgejo) gets a preview environment with a comment linking it, as on
+  GitHub, and Wait for CI reads the commit's pipeline jobs and statuses before a push deploys.
 
 ### Changed
 
@@ -34,6 +46,9 @@ How to write an entry:
   build a connected GitLab, Gitea or Forgejo server's private repositories.
 
 ### Fixed
+
+- **A push no longer skips Wait for CI** when Wait for CI was switched on moments before: the
+  poller deployed it with the settings it had read at the start of its round.
 
 - **The search (⌘K) scrolls again** over the projects page: the dialog's scroll lock cancelled the
   list's own wheel and touch scrolling.

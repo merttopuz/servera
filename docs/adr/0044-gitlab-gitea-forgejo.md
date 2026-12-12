@@ -57,8 +57,8 @@ or scoped to a group or organization.
    workspace: an `http://` address a member types without one is refused before any clone, so
    the build never becomes a way into the installation's own network.
 6. **Not in this step:** merge/pull request previews and waiting for CI on GitLab and Gitea (they
-   need the providers' pipeline and comment APIs, and come next), OAuth sign-in instead of tokens,
-   and Bitbucket.
+   need the providers' pipeline and comment APIs; [ADR 0045](0045-previews-and-ci-on-every-git-host.md)
+   adds them), OAuth sign-in instead of tokens, and Bitbucket.
 
 ## Alternatives considered
 

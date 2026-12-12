@@ -477,13 +477,17 @@ func (c GitConnection) createHook(ctx context.Context, repo, target, secret stri
 	if c.Kind == gitKindGitLab {
 		if _, err := c.api(ctx, http.MethodPost, "/projects/"+gitlabID(repo)+"/hooks", map[string]any{
 			"url": target, "token": secret, "push_events": true, "enable_ssl_verification": strings.HasPrefix(target, "https://"),
+			// Change requests and CI only wake the preview reconciler and the CI waiter (ADR 0045).
+			"merge_requests_events": true, "pipeline_events": true,
 		}, &res); err != nil {
 			return "", err
 		}
 		return res.ID.String(), nil
 	}
 	if _, err := c.api(ctx, http.MethodPost, "/repos/"+repo+"/hooks", map[string]any{
-		"type": "gitea", "active": true, "events": []string{"push"}, "branch_filter": "*",
+		// Change requests and CI only wake the preview reconciler and the CI waiter (ADR 0045).
+		// Forgejo has no status event and drops it: its CI is polled.
+		"type": "gitea", "active": true, "events": []string{"push", "pull_request", "pull_request_sync", "status"}, "branch_filter": "*",
 		"config": map[string]string{"url": target, "content_type": "json", "secret": secret},
 	}, &res); err != nil {
 		return "", err

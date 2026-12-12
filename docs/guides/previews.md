@@ -3,16 +3,20 @@
 A project can give each open pull request an environment of its own: the pull request's branch
 runs there with its own domains, its link appears on the pull request, and the environment is
 deleted when the pull request is closed or merged
-([ADR 0041](../adr/0041-pull-request-previews.md)).
+([ADR 0041](../adr/0041-pull-request-previews.md)). It works the same on GitHub and on a connected
+GitLab (merge requests), Gitea or Forgejo ([Git servers](git-servers.md),
+[ADR 0045](../adr/0045-previews-and-ci-on-every-git-host.md)).
 
 ## Turning them on
 
 Project → Settings → **Previews** → **Preview every pull request**.
 
-Previews need GitHub connected (Settings → Git, or `SERVERA_GITHUB_TOKEN`) and a service in the
-base environment built from a GitHub repository. Until both are there the page lists them as steps,
-each with what to do: connect GitHub, or connect one of the project's apps to its repository; the
-switch waits for them. When the GitHub App is not installed on a repository's account, the page
+Previews need the repository's Git server connected (Settings → Git: the GitHub App or
+`SERVERA_GITHUB_TOKEN`, or a GitLab, Gitea or Forgejo connection given to the project's workspace)
+and a service in the base environment built from one of its repositories. Until both are there the
+page lists them as steps, each with what to do: connect a Git server, or connect one of the
+project's apps to its repository; the switch waits for them. A repository on a server no connection
+reads is named in a warning. When the GitHub App is not installed on a repository's account, the page
 says so with a link to install it.
 
 - **Copy from**: the environment a preview copies, production unless you choose another. A
@@ -22,12 +26,12 @@ says so with a link to install it.
 
 The list below shows every open pull request the project sees and what became of it: **Preview**
 (with **Open** to switch to its environment), **Waiting for a Slot**, **From a Fork** or
-**Dismissed**. **Check Now** looks at GitHub at once.
+**Dismissed**. **Check Now** looks at the Git servers at once.
 
 ## Which pull requests
 
-A pull request gets a preview when it is open (drafts too), on a GitHub repository a service of the
-base environment builds, and aimed at the branch that service follows (`main` for a service that
+A pull request gets a preview when it is open (drafts too), on a repository a service of the base
+environment builds, and aimed at the branch that service follows (`main` for a service that
 follows `main`).
 
 **Pull requests from forks get none.** A preview runs the pull request's code with a copy of the
@@ -67,6 +71,10 @@ settings → Permissions & events → Pull requests: Read and write) and accept 
 installation. Without it, the commit statuses carry the links. The comment and the statuses need an
 installation GitHub can reach (`https://`), since their links must open.
 
+On GitLab the comment is a note on the merge request, on Gitea and Forgejo a comment on the pull
+request, written with the connection's token. It is written when the installation is reachable
+from the internet, or when the Git server is on the same private network as the installation.
+
 ## How pull requests are found
 
 - With the GitHub App on a public installation, GitHub tells Servera at once (the `pull_request`
@@ -75,6 +83,9 @@ installation GitHub can reach (`https://`), since their links must open.
   app's token or `SERVERA_GITHUB_TOKEN`.
 - A public repository without either is looked at every five minutes: GitHub allows 60 anonymous
   requests an hour.
+- On GitLab, Gitea and Forgejo, the webhook Servera adds to the repository also carries merge and
+  pull request events, so a change is seen at once where the Git server can reach the
+  installation; Servera looks every minute too.
 
 ## API
 
@@ -82,7 +93,7 @@ installation GitHub can reach (`https://`), since their links must open.
 |---|---|
 | `GET /api/v1/projects/{id}/previews` | the settings, the base environment, the repositories watched and every open pull request |
 | `PUT /api/v1/projects/{id}/previews` | `{enabled, baseEnvironmentId, limit}` (project admin) |
-| `POST /api/v1/projects/{id}/previews/sync` | look at GitHub now |
+| `POST /api/v1/projects/{id}/previews/sync` | look at the Git servers now |
 
 Preview environments appear in `GET /projects/{id}` (and `servera environment list`) with their
 pull request (`preview: {repo, number, title, url, headRef}`).

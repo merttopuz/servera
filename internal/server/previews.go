@@ -20,7 +20,8 @@ import (
 
 // Pull request previews (ADR 0041): an environment per open pull request of a repository a
 // project builds, copied from a base environment, running the pull request's branch with empty
-// databases, deleted when the pull request closes. One reconciler keeps them in step with GitHub.
+// databases, deleted when the pull request closes. One reconciler keeps them in step with the
+// repository's host: GitHub, or a GitLab (merge requests), Gitea or Forgejo connection (ADR 0045).
 
 // PreviewSettings are a project's preview settings.
 type PreviewSettings struct {
@@ -103,54 +104,6 @@ func (s *Store) savePreview(ctx context.Context, projectID uuid.UUID, p *Preview
 	return err
 }
 
-// pullRequest is an open pull request as GitHub lists it.
-type pullRequest struct {
-	Number  int    `json:"number"`
-	Title   string `json:"title"`
-	HTMLURL string `json:"html_url"`
-	User    struct {
-		Login string `json:"login"`
-	} `json:"user"`
-	Head struct {
-		Ref  string `json:"ref"`
-		SHA  string `json:"sha"`
-		Repo *struct {
-			FullName string `json:"full_name"`
-		} `json:"repo"`
-	} `json:"head"`
-	Base struct {
-		Ref  string `json:"ref"`
-		Repo struct {
-			FullName      string `json:"full_name"`
-			DefaultBranch string `json:"default_branch"`
-		} `json:"repo"`
-	} `json:"base"`
-}
-
-// fork says whether a pull request comes from another repository (or one since deleted).
-func (pr pullRequest) fork() bool {
-	return pr.Head.Repo == nil || !strings.EqualFold(pr.Head.Repo.FullName, pr.Base.Repo.FullName)
-}
-
-// errNoToken: a repository's pull requests are not read without a token this time round (GitHub
-// allows 60 anonymous requests an hour).
-var errNoToken = errors.New("no GitHub token")
-
-// openPullRequests lists a repository's open pull requests.
-func (s *Server) openPullRequests(ctx context.Context, workspace uuid.UUID, repo string, anonymous bool) ([]pullRequest, error) {
-	tok := s.tokenForRepo(ctx, workspace, "https://github.com/"+repo)
-	if tok == "" && !anonymous {
-		return nil, errNoToken
-	}
-	auth := ""
-	if tok != "" {
-		auth = "Bearer " + tok
-	}
-	var prs []pullRequest
-	err := s.github.do(ctx, http.MethodGet, "/repos/"+repo+"/pulls?state=open&per_page=100", auth, nil, &prs)
-	return prs, err
-}
-
 // previewMu keeps one reconciliation at a time: two must never create the same preview.
 var previewMu sync.Mutex
 
@@ -184,28 +137,35 @@ func (s *Server) previewBase(ctx context.Context, projectID uuid.UUID, ps Previe
 	return *first, nil
 }
 
-// previewSources are the GitHub repositories the base environment's services build, each with
-// the branches they follow ("" is the repository's default branch).
-func (s *Server) previewSources(ctx context.Context, projectID, baseID uuid.UUID) (map[string]map[string]bool, error) {
+// previewSource is a repository the base environment's services build, as a service names it,
+// with the branches they follow ("" is the repository's default branch).
+type previewSource struct {
+	source   string
+	branches map[string]bool
+}
+
+// previewSources are the repositories the base environment's services build, by repoKey in lower
+// case.
+func (s *Server) previewSources(ctx context.Context, projectID, baseID uuid.UUID) (map[string]*previewSource, error) {
 	svcs, err := s.store.ListServices(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]map[string]bool{}
+	out := map[string]*previewSource{}
 	for _, sv := range svcs {
 		inst, err := s.store.GetInstance(ctx, sv.ID, baseID)
 		if err != nil || inst.Config.Source.Type != model.SourceRepo {
 			continue
 		}
-		owner, name, ok := repoOwner(inst.Config.Source.Repo)
+		key, ok := repoKey(inst.Config.Source.Repo)
 		if !ok {
 			continue
 		}
-		key := strings.ToLower(owner + "/" + name)
+		key = strings.ToLower(key)
 		if out[key] == nil {
-			out[key] = map[string]bool{}
+			out[key] = &previewSource{source: inst.Config.Source.Repo, branches: map[string]bool{}}
 		}
-		out[key][inst.Config.Source.Branch] = true
+		out[key].branches[inst.Config.Source.Branch] = true
 	}
 	return out, nil
 }
@@ -248,33 +208,46 @@ func (s *Server) reconcilePreviews(ctx context.Context, projectID uuid.UUID, ano
 		return err
 	}
 
-	listed := map[string]bool{} // repositories whose pull requests were read
-	var open []pullRequest
-	for repo, branches := range sources {
-		prs, err := s.openPullRequests(ctx, s.workspaceOfProject(ctx, projectID), repo, anonymous)
+	type openChange struct {
+		repo string // repoKey, as a new preview stores it
+		cr   changeRequest
+	}
+	listed := map[string]gitHost{} // repositories whose change requests were read, with their host
+	var open []openChange
+	ws := s.workspaceOfProject(ctx, projectID)
+	for k, src := range sources {
+		host, err := s.hostOf(ctx, ws, src.source, anonymous)
 		if err != nil {
-			if !errors.Is(err, errNoToken) {
-				s.log.Warn("previews: list pull requests", "repo", repo, "err", err)
-			}
+			continue // no token this round, or a host Servera does not read
+		}
+		crs, err := host.openChanges(ctx)
+		if err != nil {
+			s.log.Warn("previews: list change requests", "repo", k, "err", err)
 			continue
 		}
-		listed[repo] = true
-		for _, pr := range prs {
-			if branches[pr.Base.Ref] || (branches[""] && pr.Base.Ref == pr.Base.Repo.DefaultBranch) {
-				open = append(open, pr)
+		listed[k] = host
+		repo, _ := repoKey(src.source)
+		for _, cr := range crs {
+			if src.branches[cr.BaseRef] || (src.branches[""] && cr.BaseRef == cr.DefaultBranch) {
+				open = append(open, openChange{repo: repo, cr: cr})
 			}
 		}
 	}
-	sort.Slice(open, func(i, j int) bool { return open[i].Number < open[j].Number })
+	sort.Slice(open, func(i, j int) bool {
+		if open[i].repo != open[j].repo {
+			return open[i].repo < open[j].repo
+		}
+		return open[i].cr.Number < open[j].cr.Number
+	})
 
 	// Closed (or no longer aimed at a branch the project builds): the preview goes.
 	still := map[string]bool{}
-	for _, pr := range open {
-		still[key(pr.Base.Repo.FullName, pr.Number)] = true
+	for _, o := range open {
+		still[key(o.repo, o.cr.Number)] = true
 	}
 	for k, row := range rows {
-		if listed[strings.ToLower(row.Repo)] && !still[k] {
-			s.removePreview(ctx, p, *row, "The pull request was closed: its preview was deleted.")
+		if host := listed[strings.ToLower(row.Repo)]; host != nil && !still[k] {
+			s.removePreview(ctx, p, *row, "The "+host.changeName()+" was closed: its preview was deleted.")
 			delete(rows, k)
 		}
 	}
@@ -285,25 +258,28 @@ func (s *Server) reconcilePreviews(ctx context.Context, projectID uuid.UUID, ano
 			active++
 		}
 	}
-	for _, pr := range open {
-		k := key(pr.Base.Repo.FullName, pr.Number)
+	for _, o := range open {
+		pr := o.cr
+		k := key(o.repo, pr.Number)
 		row := rows[k]
 		if row == nil {
-			row = &Preview{Repo: pr.Base.Repo.FullName, Number: pr.Number}
+			// A row keeps the repository as first written (GitHub's casing before ADR 0045): it is
+			// part of the row's unique key.
+			row = &Preview{Repo: o.repo, Number: pr.Number}
 			rows[k] = row
 		}
-		headMoved := row.HeadRef != "" && row.HeadRef != pr.Head.Ref
-		row.Title, row.URL, row.Author, row.HeadRef, row.HeadSHA, row.BaseRef = pr.Title, pr.HTMLURL, pr.User.Login, pr.Head.Ref, pr.Head.SHA, pr.Base.Ref
+		headMoved := row.HeadRef != "" && row.HeadRef != pr.HeadRef
+		row.Title, row.URL, row.Author, row.HeadRef, row.HeadSHA, row.BaseRef = pr.Title, pr.URL, pr.Author, pr.HeadRef, pr.HeadSHA, pr.BaseRef
 		switch {
-		case pr.fork():
+		case pr.Fork:
 			row.State = "fork"
 		case row.State == "dismissed":
 		case row.State == "active" && row.EnvironmentID != nil:
 			if headMoved {
-				s.followBranch(ctx, projectID, *row.EnvironmentID, pr)
+				s.followBranch(ctx, projectID, *row.EnvironmentID, row.Repo, pr)
 			}
 		case active < ps.limit():
-			envID, err := s.createPreview(ctx, p, base, pr)
+			envID, err := s.createPreview(ctx, p, base, row.Repo, pr)
 			if err != nil {
 				s.log.Warn("previews: create", "repo", row.Repo, "number", pr.Number, "err", err)
 				row.State = "waiting"
@@ -331,10 +307,10 @@ func sameBranch(branch, base, defaultBranch string) bool {
 	return branch == base || branch == "" && base == defaultBranch
 }
 
-// createPreview makes a pull request's environment: a copy of base whose services built from the
-// pull request's repository follow its branch, with empty databases under new passwords and a
+// createPreview makes a change request's environment: a copy of base whose services built from the
+// change request's repository follow its branch, with empty databases under new passwords and a
 // generated domain wherever base has one, and deploys it.
-func (s *Server) createPreview(ctx context.Context, p Project, base Environment, pr pullRequest) (uuid.UUID, error) {
+func (s *Server) createPreview(ctx context.Context, p Project, base Environment, repo string, pr changeRequest) (uuid.UUID, error) {
 	env, err := s.store.CreateEnvironment(ctx, p.ID, fmt.Sprintf("pr-%d", pr.Number), &base.ID)
 	if err != nil {
 		return uuid.Nil, err
@@ -351,9 +327,8 @@ func (s *Server) createPreview(ctx context.Context, p Project, base Environment,
 		}
 		cfg := inst.Config
 		if cfg.Source.Type == model.SourceRepo {
-			if owner, name, ok := repoOwner(cfg.Source.Repo); ok && strings.EqualFold(owner+"/"+name, pr.Base.Repo.FullName) &&
-				sameBranch(cfg.Source.Branch, pr.Base.Ref, pr.Base.Repo.DefaultBranch) {
-				cfg.Source.Branch, cfg.Source.AutoDeploy = pr.Head.Ref, true
+			if sameRepo(cfg.Source.Repo, repo) && sameBranch(cfg.Source.Branch, pr.BaseRef, pr.DefaultBranch) {
+				cfg.Source.Branch, cfg.Source.AutoDeploy = pr.HeadRef, true
 				if err := s.store.UpdateInstanceConfig(ctx, sv.ID, env.ID, cfg); err != nil {
 					return env.ID, err
 				}
@@ -383,14 +358,14 @@ func (s *Server) createPreview(ctx context.Context, p Project, base Environment,
 		}
 	}
 	s.store.Audit(ctx, nil, &p.ID, "system", "preview.create", "environment", &env.ID,
-		map[string]any{"repo": pr.Base.Repo.FullName, "number": pr.Number, "branch": pr.Head.Ref})
+		map[string]any{"repo": repo, "number": pr.Number, "branch": pr.HeadRef})
 	s.hub.PushAll(ctx)
 	return env.ID, nil
 }
 
-// followBranch points a preview's services at a pull request's new head branch (its author
+// followBranch points a preview's services at a change request's new head branch (its author
 // renamed it) and deploys them.
-func (s *Server) followBranch(ctx context.Context, projectID, envID uuid.UUID, pr pullRequest) {
+func (s *Server) followBranch(ctx context.Context, projectID, envID uuid.UUID, repo string, pr changeRequest) {
 	svcs, err := s.store.ListServices(ctx, projectID)
 	if err != nil {
 		return
@@ -400,11 +375,11 @@ func (s *Server) followBranch(ctx context.Context, projectID, envID uuid.UUID, p
 		if err != nil || inst.Config.Source.Type != model.SourceRepo || !inst.Config.Source.AutoDeploy {
 			continue
 		}
-		if owner, name, ok := repoOwner(inst.Config.Source.Repo); !ok || !strings.EqualFold(owner+"/"+name, pr.Base.Repo.FullName) {
+		if !sameRepo(inst.Config.Source.Repo, repo) {
 			continue
 		}
 		cfg := inst.Config
-		cfg.Source.Branch = pr.Head.Ref
+		cfg.Source.Branch = pr.HeadRef
 		if s.store.UpdateInstanceConfig(ctx, sv.ID, envID, cfg) == nil {
 			_, _ = s.enqueueDeployment(ctx, sv.ID, envID, "redeploy", nil)
 		}
@@ -425,7 +400,9 @@ func (s *Server) removePreview(ctx context.Context, p Project, row Preview, why 
 		go s.reconcileBuckets(context.Background())
 	}
 	if row.commentID != nil && *row.commentID > 0 {
-		s.writePreviewComment(ctx, p.WorkspaceID, row, "### Servera preview\n\n"+why)
+		if host, err := s.hostOf(ctx, p.WorkspaceID, row.Repo, false); err == nil {
+			s.writePreviewComment(ctx, host, row, "### Servera preview\n\n"+why)
+		}
 	}
 	_, _ = s.store.db.Exec(ctx, `DELETE FROM previews WHERE id=$1`, row.ID)
 }
@@ -433,7 +410,7 @@ func (s *Server) removePreview(ctx context.Context, p Project, row Preview, why 
 // ---- the pull request comment ------------------------------------------------------------------
 
 // previewCommentBody lists a preview's services with their links and how their deployments are.
-func (s *Server) previewCommentBody(ctx context.Context, p Project, row *Preview) string {
+func (s *Server) previewCommentBody(ctx context.Context, p Project, row *Preview, change string) string {
 	envID := *row.EnvironmentID
 	svcs, _ := s.store.ListServices(ctx, p.ID)
 	latest, _ := s.store.LatestDeployments(ctx, envID)
@@ -468,23 +445,27 @@ func (s *Server) previewCommentBody(ctx context.Context, p Project, row *Preview
 		}
 		fmt.Fprintf(&b, "| %s | %s | %s |\n", sv.Name, link, word)
 	}
-	fmt.Fprintf(&b, "\n[Open in Servera](%s/projects/%s?env=%s) · The preview starts with empty databases and is deleted when the pull request is closed.\n",
-		s.publicURL(), p.ID, envID)
+	fmt.Fprintf(&b, "\n[Open in Servera](%s/projects/%s?env=%s) · The preview starts with empty databases and is deleted when the %s is closed.\n",
+		s.publicURL(), p.ID, envID, change)
 	return b.String()
 }
 
-// updatePreviewComment keeps one comment on the pull request current. It needs the GitHub App's
-// "Pull requests: write" permission and an installation GitHub can reach (its links must open);
-// without them the commit statuses carry the links.
+// updatePreviewComment keeps one comment on the change request current. On GitHub it needs the
+// App's "Pull requests: write" permission; on every host, an installation the host's readers can
+// reach (its links must open). Without them the commit statuses carry the links.
 func (s *Server) updatePreviewComment(ctx context.Context, p Project, row *Preview) {
-	if !s.reachableFromInternet() || row.commentID != nil && *row.commentID < 0 {
+	if row.commentID != nil && *row.commentID < 0 {
 		return
 	}
-	body := s.previewCommentBody(ctx, p, row)
+	host, err := s.hostOf(ctx, p.WorkspaceID, row.Repo, false)
+	if err != nil || !host.linksOpen() {
+		return
+	}
+	body := s.previewCommentBody(ctx, p, row, host.changeName())
 	if body == row.commentBody {
 		return
 	}
-	id := s.writePreviewComment(ctx, p.WorkspaceID, *row, body)
+	id := s.writePreviewComment(ctx, host, *row, body)
 	if id == 0 {
 		return
 	}
@@ -492,31 +473,14 @@ func (s *Server) updatePreviewComment(ctx context.Context, p Project, row *Previ
 	_ = s.store.savePreview(ctx, p.ID, row)
 }
 
-// writePreviewComment posts or edits the comment; it answers the comment's id, -1 when the app may
-// not comment (it is not asked again), 0 on another error.
-func (s *Server) writePreviewComment(ctx context.Context, workspace uuid.UUID, row Preview, body string) int64 {
-	tok := s.tokenForRepo(ctx, workspace, "https://github.com/"+row.Repo)
-	if tok == "" {
-		return 0
+// writePreviewComment posts or edits the comment; it answers the comment's id, -1 when the host
+// refuses comments (it is not asked again), 0 on another error.
+func (s *Server) writePreviewComment(ctx context.Context, host gitHost, row Preview, body string) int64 {
+	var id int64
+	if row.commentID != nil {
+		id = *row.commentID
 	}
-	var res struct {
-		ID int64 `json:"id"`
-	}
-	var err error
-	if row.commentID != nil && *row.commentID > 0 {
-		err = s.github.do(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/issues/comments/%d", row.Repo, *row.commentID), "Bearer "+tok, map[string]string{"body": body}, &res)
-	} else {
-		err = s.github.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/issues/%d/comments", row.Repo, row.Number), "Bearer "+tok, map[string]string{"body": body}, &res)
-	}
-	if err != nil {
-		if strings.Contains(err.Error(), "403") || strings.Contains(err.Error(), "Resource not accessible") {
-			s.log.Info("previews: the GitHub App may not comment on pull requests (Pull requests: write)", "repo", row.Repo)
-			return -1
-		}
-		s.log.Warn("previews: comment", "repo", row.Repo, "number", row.Number, "err", err)
-		return 0
-	}
-	return res.ID
+	return host.writeComment(ctx, row.Number, id, body)
 }
 
 // ---- running it ---------------------------------------------------------------------------------
@@ -563,7 +527,7 @@ type previewsOut struct {
 	Settings PreviewSettings `json:"settings"`
 	Base     *Environment    `json:"base,omitempty"`
 	Previews []Preview       `json:"previews"`
-	// Repos are the GitHub repositories the base environment builds: their pull requests get previews.
+	// Repos are the repositories the base environment builds: their change requests get previews.
 	Repos []string `json:"repos"`
 	// Apps are the base environment's app services and where they come from, so the dashboard can
 	// point at the one to connect to a repository when none is.
@@ -574,6 +538,10 @@ type previewsOut struct {
 		Webhooks bool `json:"webhooks"`
 		Token    bool `json:"token"`
 	} `json:"github"`
+	// Unread are the repositories Servera cannot list change requests of: a host no connection
+	// given to the workspace reaches (ADR 0045). GitHub.Token is also true when a connection reads
+	// one of Repos.
+	Unread []string `json:"unread"`
 }
 
 // PreviewApp is an app service of the base environment and its source.
@@ -597,7 +565,7 @@ func (s *Server) previewsOf(ctx context.Context, projectID uuid.UUID) (previewsO
 	if out.Previews, err = s.store.listPreviews(ctx, projectID); err != nil {
 		return out, err
 	}
-	out.Repos, out.Apps = []string{}, []PreviewApp{}
+	out.Repos, out.Apps, out.Unread = []string{}, []PreviewApp{}, []string{}
 	if base, err := s.previewBase(ctx, projectID, ps); err == nil {
 		out.Base = &base
 		if svcs, err := s.store.ListServices(ctx, projectID); err == nil {
@@ -613,15 +581,19 @@ func (s *Server) previewsOf(ctx context.Context, projectID uuid.UUID) (previewsO
 			}
 		}
 		if sources, err := s.previewSources(ctx, projectID, base.ID); err == nil {
-			for repo := range sources {
+			ws := s.workspaceOfProject(ctx, projectID)
+			for _, src := range sources {
+				repo, _ := repoKey(src.source)
 				out.Repos = append(out.Repos, repo)
-			}
-			sort.Strings(out.Repos)
-			for _, repo := range out.Repos {
-				if s.tokenForRepo(ctx, s.workspaceOfProject(ctx, projectID), "https://github.com/"+repo) != "" {
+				switch _, err := s.hostOf(ctx, ws, src.source, false); {
+				case err == nil:
 					out.GitHub.Token = true
+				case errors.Is(err, errNoHost):
+					out.Unread = append(out.Unread, repo)
 				}
 			}
+			sort.Strings(out.Repos)
+			sort.Strings(out.Unread)
 		}
 	}
 	a, _ := s.github.app(ctx)
