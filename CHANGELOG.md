@@ -21,6 +21,9 @@ How to write an entry:
 - **Docmost template.** Collaborative wiki and documentation, with spaces, pages and permissions,
   on Postgres and Redis. The first visit creates the workspace and its owner, so open its domain
   right after deploying ([signing in](docs/guides/new-project.md#signing-in)).
+- **Activepieces template.** No-code automation with hundreds of integrations, in one step:
+  Activepieces on Postgres and Redis, where the first account is the admin and others join by
+  invitation.
 - **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
   access token, their repositories show in the repository picker, private ones build, every push
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the

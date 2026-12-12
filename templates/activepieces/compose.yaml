@@ -1,0 +1,54 @@
+# Activepieces with its Postgres and Redis. A Servera template (templates/README.md); `docker compose
+# up` runs it too. One container serves the app and runs the flows. The first account to sign up
+# becomes the platform admin and later sign-ups need an invitation: sign up right after deploying.
+# On plain Postgres (no pgvector) the Knowledge Base feature stays off. AP_ENCRYPTION_KEY must be
+# exactly 32 characters, which a generated secret is.
+x-servera:
+  name: Activepieces
+  description: No-code automation with hundreds of integrations, AI agents and MCP, on Postgres and Redis.
+  category: Automation
+  website: https://www.activepieces.com
+  license: MIT
+  icon: { color: "#8244e0" }
+
+services:
+  activepieces:
+    image: ghcr.io/activepieces/activepieces:0.94.0-hotfix.1
+    x-servera: { name: Activepieces }
+    ports: ["8080:80"]
+    environment:
+      AP_ENVIRONMENT: prod
+      AP_FRONTEND_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      AP_ENCRYPTION_KEY: ${AP_ENCRYPTION_KEY}
+      AP_JWT_SECRET: ${AP_JWT_SECRET}
+      AP_ENGINE_EXECUTABLE_PATH: dist/packages/engine/main.js
+      AP_EXECUTION_MODE: UNSANDBOXED
+      AP_POSTGRES_HOST: postgres
+      AP_POSTGRES_PORT: "5432"
+      AP_POSTGRES_DATABASE: activepieces
+      AP_POSTGRES_USERNAME: activepieces
+      AP_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AP_REDIS_URL: redis://redis:6379
+      AP_FLOW_TIMEOUT_SECONDS: "600"
+      AP_TELEMETRY_ENABLED: "false"
+    volumes:
+      - cache:/usr/src/app/cache
+    depends_on: [postgres, redis]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: activepieces
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: activepieces
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  redis:
+    image: valkey/valkey:9
+    x-servera: { name: Redis }
+
+volumes:
+  cache:
+  postgres:
