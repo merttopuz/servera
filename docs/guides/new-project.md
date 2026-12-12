@@ -49,6 +49,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Wiki.js | Wiki.js, Postgres | AGPL-3.0 |
 | Docmost | Docmost (with a volume), Postgres, Redis | AGPL-3.0 |
 | Activepieces | Activepieces (with a volume), Postgres, Redis | MIT |
+| Ghostfolio | Ghostfolio, Postgres, Redis | AGPL-3.0 |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -95,6 +96,7 @@ becomes the admin instead, sign up right after deploying.
 | Wiki.js | No admin is made for you: open its domain right after deploying and finish the setup page with an admin email, a password and the site URL (`https://` and the domain), then sign in. Whoever finishes it first becomes the admin. |
 | Docmost | The first visit creates the workspace and its owner: open its domain right after deploying and make your account; anyone who gets there first becomes the owner. |
 | Activepieces | The first account to sign up is the platform admin; after it, people join by invitation. On plain Postgres the Knowledge Base feature stays off, as it needs pgvector. |
+| Ghostfolio | Right after deploying: 1. sign up with **Get Started**; that first account is the admin and signs in with the security token it is shown, so keep it. 2. Turn off **User Signup** in Admin Control → Overview; until then anyone can sign up. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are
