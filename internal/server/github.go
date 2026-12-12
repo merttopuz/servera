@@ -924,7 +924,9 @@ func (s *Server) deployOnPushWhere(ctx context.Context, match func(repo string) 
 		}
 		d := Deployment{ServiceID: in.ServiceID, EnvironmentID: in.EnvironmentID, Trigger: "push", Config: in.Config,
 			Source: DeploymentSource{Repo: in.Config.Source.Repo, Branch: branch, Commit: commit, AuthorLogin: authorLogin}}
-		if err := s.createPushDeployment(ctx, &d); err != nil {
+		if err := s.createPushDeployment(ctx, &d); errors.Is(err, errStalePush) {
+			continue
+		} else if err != nil {
 			return n, err
 		}
 		s.store.Audit(ctx, nil, nil, "system", "deployment.push", "deployment", &d.ID, map[string]string{"commit": commit, "via": "webhook"})

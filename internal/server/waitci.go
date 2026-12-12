@@ -182,9 +182,25 @@ func (s *Server) checkWaitingDeployments(ctx context.Context) {
 	}
 }
 
+// errStalePush: the service no longer follows what a push was for (its source changed meanwhile).
+var errStalePush = errors.New("the service's source changed since the push was seen")
+
 // createPushDeployment queues a deployment for a pushed commit, or makes it wait for the commit's CI
 // when the service asks for that. An older deployment still waiting for CI is replaced by it.
+//
+// It deploys the service's settings as they are now, not as the caller read them: the poller reads
+// every service at the start of a round, and Wait for CI switched on meanwhile must still hold the
+// push. A push for a repository or branch the service no longer follows is errStalePush.
 func (s *Server) createPushDeployment(ctx context.Context, d *Deployment) error {
+	inst, err := s.store.GetInstance(ctx, d.ServiceID, d.EnvironmentID)
+	if err != nil {
+		return err
+	}
+	cur := inst.Config.Source
+	if cur.Type != model.SourceRepo || !cur.AutoDeploy || !sameRepo(cur.Repo, d.Config.Source.Repo) || cur.Branch != d.Config.Source.Branch {
+		return errStalePush
+	}
+	d.Config = inst.Config
 	if d.Config.Source.WaitForCI && d.Config.Source.Type == model.SourceRepo {
 		if _, err := s.hostOf(ctx, s.workspaceOfService(ctx, d.ServiceID), d.Config.Source.Repo, true); err == nil {
 			d.Status, d.StatusDetail = "waiting", "Waiting for CI"
@@ -193,7 +209,7 @@ func (s *Server) createPushDeployment(ctx context.Context, d *Deployment) error 
 	if err := s.store.CreateDeployment(ctx, d); err != nil {
 		return err
 	}
-	_, err := s.store.db.Exec(ctx, `UPDATE deployments SET status='skipped', status_detail='A newer commit replaced it', finished_at=now(), updated_at=now()
+	_, err = s.store.db.Exec(ctx, `UPDATE deployments SET status='skipped', status_detail='A newer commit replaced it', finished_at=now(), updated_at=now()
 		WHERE service_id=$1 AND environment_id=$2 AND status='waiting' AND id<>$3`, d.ServiceID, d.EnvironmentID, d.ID)
 	if d.Status == "waiting" {
 		s.kickCI()

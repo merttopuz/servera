@@ -36,6 +36,9 @@ How to write an entry:
 
 ### Fixed
 
+- **A push no longer skips Wait for CI** when Wait for CI was switched on moments before: the
+  poller deployed it with the settings it had read at the start of its round.
+
 - **The search (⌘K) scrolls again** over the projects page: the dialog's scroll lock cancelled the
   list's own wheel and touch scrolling.
 - **Choosing a workspace's GitHub accounts reads as a choice.** The New Workspace dialog lists the
