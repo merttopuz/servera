@@ -47,6 +47,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Memos | Memos (with a volume), Postgres | MIT |
 | Grafana | Grafana (with a volume) | AGPL-3.0 |
 | Wiki.js | Wiki.js, Postgres | AGPL-3.0 |
+| Docmost | Docmost (with a volume), Postgres, Redis | AGPL-3.0 |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -91,6 +92,7 @@ becomes the admin instead, sign up right after deploying.
 | Memos | The first account made on the sign-up page is the admin. Others can sign up until you turn on "Disallow user registration" in Settings. |
 | Grafana | `admin` with `GF_SECURITY_ADMIN_PASSWORD`. Change it after signing in. |
 | Wiki.js | No admin is made for you: open its domain right after deploying and finish the setup page with an admin email, a password and the site URL (`https://` and the domain), then sign in. Whoever finishes it first becomes the admin. |
+| Docmost | The first visit creates the workspace and its owner: open its domain right after deploying and make your account; anyone who gets there first becomes the owner. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are
