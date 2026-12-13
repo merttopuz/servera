@@ -13,6 +13,8 @@ How to write an entry:
 
 ## Unreleased
 
+## v0.1.0-rc.14 (2026-12-13)
+
 ### Added
 
 - **A database service can be deleted without its final backup** when that backup fails (a
