@@ -21,6 +21,8 @@ How to write an entry:
   devices, in one step: Actual's sync server with its data on a volume.
 - **Stirling-PDF template.** Merge, split, convert, sign and edit PDF files in the browser, in
   one step, with sign-in on and the first admin's password generated.
+- **BookStack template.** Documentation organised as shelves, books and pages, in one step:
+  BookStack on MariaDB 11.8.
 
 ### Changed
 
@@ -61,6 +63,7 @@ How to write an entry:
   sessions as `servera ssh` and `servera connect`, with the same rules. Any member can open a shell
   in an app; a database's shell and client need a project admin, and the tab is not shown to others
   there. Every session is written to the audit log ([CLI guide](docs/guides/cli.md#shells-and-commands)).
+
 ### Changed
 
 - **Variables are edited in place.** A reference shows as what it points at (the service's icon

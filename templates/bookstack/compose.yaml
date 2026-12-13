@@ -1,0 +1,47 @@
+# BookStack with its MariaDB. A Servera template (templates/README.md); `docker compose up` runs it
+# too. BookStack starts with a published admin (admin@admin.com / password) that no variable
+# changes. Right after deploying, replace it with yours from a shell:
+#   servera ssh -s BookStack -- php /app/www/artisan bookstack:create-admin --initial \
+#     --email you@example.com --name "Your Name" --generate-password
+# which prints the new password; or sign in at once and change the email and password.
+x-servera:
+  name: BookStack
+  description: Documentation organised as shelves, books and pages, on MariaDB.
+  category: Content
+  website: https://www.bookstackapp.com
+  license: MIT
+  icon: { color: "#0288d1" }
+
+services:
+  bookstack:
+    image: lscr.io/linuxserver/bookstack:v26.12-ls304
+    x-servera: { name: BookStack }
+    ports: ["80:80"]
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: ${TIMEZONE:-UTC}
+      APP_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      # Laravel's key: 32 characters, as a generated value is.
+      APP_KEY: ${BOOKSTACK_APP_KEY}
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      DB_DATABASE: bookstack
+    volumes:
+      - config:/config
+    depends_on: [mariadb]
+
+  mariadb:
+    image: mariadb:11.8
+    x-servera: { name: MariaDB }
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: bookstack
+    volumes:
+      - mariadb:/var/lib/mysql
+
+volumes:
+  config:
+  mariadb:
