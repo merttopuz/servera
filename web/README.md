@@ -82,7 +82,9 @@ src/
 ## Data and feedback
 
 - **Query keys come from `keys`** in `lib/queries.ts`, also for queries that live next to their
-  screen, so that every invalidation names the same key as the query it refreshes.
+  screen, so that every invalidation names the same key as the query it refreshes. ESLint reports
+  a key written in place (`eslint/noInlineQueryKey.js`), except in the files `eslint.config.js`
+  lists as not moved yet.
 - **A query or mutation lives next to the one screen that uses it.** Once a second feature area
   uses it, it moves to `lib/queries.ts`; cache updates go with it, and each screen adds its own
   effects with `mutate(input, { onSuccess })`.

@@ -4,6 +4,7 @@ import { api, isApiError } from './api'
 import { withViewTransition } from './motion'
 import type { APIToken, Backup, Canvas, Service, ServiceConfig, UUID, VariablesPatch } from './types'
 
+// An `all…` or `project…` key is a prefix: invalidating it reaches every key that starts with it.
 export const keys = {
   setup: ['setup'] as const,
   me: ['me'] as const,
@@ -12,12 +13,18 @@ export const keys = {
   checklist: ['setup', 'checklist'] as const,
   templates: ['templates'] as const,
   nodes: ['nodes'] as const,
+  nodeMetrics: (id: UUID, since: string) => ['node', id, 'metrics', since] as const,
   tokens: ['tokens'] as const,
   projects: ['projects'] as const,
   project: (id: UUID) => ['project', id] as const,
+  allCanvases: ['canvas'] as const,
+  projectCanvases: (projectId: UUID) => ['canvas', projectId] as const,
   canvas: (projectId: UUID, envId: UUID) => ['canvas', projectId, envId] as const,
   migration: (projectId: UUID) => ['project', projectId, 'migration'] as const,
   sharedVariables: (projectId: UUID, envId: UUID) => ['shared-variables', projectId, envId] as const,
+  allReferences: ['references'] as const,
+  references: (projectId: UUID, envId: UUID) => ['references', projectId, envId] as const,
+  allServices: ['service'] as const,
   service: (id: UUID) => ['service', id] as const,
   serviceScoped: (id: UUID, envId: UUID) => ['service', id, envId] as const,
   config: (id: UUID, envId: UUID) => ['service', id, envId, 'config'] as const,
@@ -171,7 +178,7 @@ function useInvalidateService() {
   return (serviceId: UUID, envId: UUID, projectId?: UUID) => {
     void qc.invalidateQueries({ queryKey: keys.serviceScoped(serviceId, envId) })
     if (projectId) void qc.invalidateQueries({ queryKey: keys.canvas(projectId, envId) })
-    else void qc.invalidateQueries({ queryKey: ['canvas'] })
+    else void qc.invalidateQueries({ queryKey: keys.allCanvases })
   }
 }
 
@@ -205,10 +212,10 @@ export function usePatchVariables(serviceId: UUID, envId: UUID) {
     mutationFn: (patch: VariablesPatch) => api.patchVariables(serviceId, envId, patch),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: keys.variables(serviceId, envId) })
-      void qc.invalidateQueries({ queryKey: ['references'] })
+      void qc.invalidateQueries({ queryKey: keys.allReferences })
       void qc.invalidateQueries({ queryKey: keys.changes(serviceId, envId) })
       // The card shows when variables differ from the deployment's.
-      void qc.invalidateQueries({ queryKey: ['canvas'] })
+      void qc.invalidateQueries({ queryKey: keys.allCanvases })
     },
   })
 }
@@ -236,9 +243,9 @@ export function usePatchSharedVariables(projectId: UUID, envId: UUID) {
     mutationFn: (patch: VariablesPatch) => api.patchSharedVariables(projectId, envId, patch),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: keys.sharedVariables(projectId, envId) })
-      void qc.invalidateQueries({ queryKey: ['references', projectId, envId] })
+      void qc.invalidateQueries({ queryKey: keys.references(projectId, envId) })
       // Resolved values of every service may change, and so may what waits for a deploy.
-      void qc.invalidateQueries({ queryKey: ['service'] })
+      void qc.invalidateQueries({ queryKey: keys.allServices })
       void qc.invalidateQueries({ queryKey: keys.canvas(projectId, envId) })
     },
   })
@@ -263,7 +270,7 @@ export function useUpdateService(projectId: UUID) {
       api.updateService(id, input),
     onSuccess: (svc: Service) => {
       // Patch every cached canvas of this project so the new name/position shows at once.
-      qc.setQueriesData<Canvas>({ queryKey: ['canvas', projectId] }, (old) =>
+      qc.setQueriesData<Canvas>({ queryKey: keys.projectCanvases(projectId) }, (old) =>
         old
           ? { ...old, services: old.services.map((n) => (n.service.id === svc.id ? { ...n, service: svc } : n)) }
           : old,

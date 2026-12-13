@@ -26,6 +26,7 @@ function AddNodeForm({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient()
   const create = useMutation({
     mutationFn: () => api.createNode(name.trim()),
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.nodes }),
   })

@@ -309,20 +309,23 @@ function NodeActions({ node }: { node: ClusterNode }) {
   })
   const drain = useMutation({
     mutationFn: () => api.drainNode(node.id),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (res) => {
       setDrained(res)
       refresh()
-      void qc.invalidateQueries({ queryKey: ['canvas'] })
+      void qc.invalidateQueries({ queryKey: keys.allCanvases })
     },
   })
   const token = useMutation({
     mutationFn: () => api.rotateNodeToken(node.id),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (res) => setJoin(res),
   })
   const remove = useMutation({
     mutationFn: () => api.deleteNode(node.id),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: () => {
       setDialog(null)
@@ -478,7 +481,7 @@ function DrainSummary({ result }: { result: DrainResult }) {
 
 /** The last 24 hours of CPU, memory and disk as one chart: same unit (%), one axis. */
 function NodeHistory({ nodeId }: { nodeId: string }) {
-  const history = useQuery({ queryKey: ['node', nodeId, 'metrics', '24h'], queryFn: () => api.nodeMetrics(nodeId, '24h'), refetchInterval: 60_000 })
+  const history = useQuery({ queryKey: keys.nodeMetrics(nodeId, '24h'), queryFn: () => api.nodeMetrics(nodeId, '24h'), refetchInterval: 60_000 })
   const pts = history.data?.points ?? []
   const pct = (used: number, total: number) => (total ? (used / total) * 100 : null)
   return (

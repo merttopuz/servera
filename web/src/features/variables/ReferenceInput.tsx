@@ -6,6 +6,7 @@ import { ServiceIcon } from '@/components/ServiceIcon'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { keys } from '@/lib/queries'
 import {
   insertReference,
   rankCandidates,
@@ -28,7 +29,7 @@ export interface ReferenceContext {
 /** Every variable a value in the environment can reference, by name (GET /projects/{id}/references). */
 export function useReferences(ctx?: ReferenceContext) {
   const q = useQuery({
-    queryKey: ['references', ctx?.projectId, ctx?.environmentId],
+    queryKey: keys.references(ctx?.projectId ?? '', ctx?.environmentId ?? ''),
     queryFn: () => api.references(ctx!.projectId, ctx!.environmentId),
     enabled: !!ctx,
     staleTime: 15_000,
