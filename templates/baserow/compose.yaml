@@ -1,8 +1,8 @@
 # Baserow with its Postgres and Redis. A Servera template (templates/README.md); `docker compose up`
 # runs it too. The all-in-one image skips its embedded Postgres and Redis when DATABASE_HOST and
-# REDIS_HOST are set. Baserow's first account becomes its instance admin, so the Admin setup service
-# creates it as soon as Baserow answers, as BASEROW_ADMIN_EMAIL with the generated
-# BASEROW_ADMIN_PASSWORD, and turns off sign-up; people join by workspace invitation.
+# REDIS_HOST are set. Baserow's first account becomes its instance admin, so the container creates
+# it as soon as Baserow answers, as BASEROW_ADMIN_EMAIL with the generated BASEROW_ADMIN_PASSWORD,
+# and turns off sign-up; people join by workspace invitation.
 x-servera:
   name: Baserow
   description: A no-code database and Airtable alternative, with an app builder and automations, on Postgres and Redis.
@@ -35,59 +35,53 @@ services:
       BASEROW_POSTGRES_STARTUP_CHECK_ATTEMPTS: "150"
       # Its built-in templates would add thousands of rows to the database at every upgrade.
       BASEROW_TRIGGER_SYNC_TEMPLATES_AFTER_MIGRATION: "false"
-    volumes:
-      - data:/baserow/data
-    depends_on: [postgres, redis]
-
-  # Runs once and exits: waits until Baserow answers, then, while it still has no account, signs up
-  # its first one (which Baserow makes the instance admin) and turns off sign-up. Once an account
-  # exists it changes nothing, so the password is set once: change it in Baserow afterwards, not
-  # here. It runs Baserow's own image for its Python; it has no port and keeps no files.
-  admin:
-    image: baserow/baserow:3.0.1
-    x-servera: { name: Admin setup }
-    restart: "no"
-    environment:
-      BASEROW_HOST: ${SERVERA_PUBLIC_DOMAIN:-localhost}
+      # Read by the admin setup below, not by Baserow.
       BASEROW_ADMIN_EMAIL: ${BASEROW_ADMIN_EMAIL:-admin@example.com}
       BASEROW_ADMIN_PASSWORD: ${BASEROW_ADMIN_PASSWORD}
+    # Starts Baserow as its image does, with the admin setup beside it: once Baserow answers, and
+    # only while it has no account yet, it signs up the first one (which Baserow makes the instance
+    # admin) and turns off sign-up. Once an account exists it changes nothing, so the password is
+    # set once: change it in Baserow afterwards, not in the variables.
     entrypoint:
-      - python3
+      - bash
       - -c
       - |
-        import json, os, sys, time, urllib.error, urllib.request
-        api = "http://baserow/api"
-        # Baserow only answers for its own host names.
-        host = {"Host": os.environ["BASEROW_HOST"], "Content-Type": "application/json"}
+        # In a subshell, so that it is not left behind as Baserow's child once it is done.
+        (python3 - <<'SETUP' &
+        import json, os, sys, time, urllib.request
+        api = "http://localhost:8000/api"
         def call(path, body=None, method=None, token=None):
-            headers = dict(host)
+            headers = {"Content-Type": "application/json"}
             if token:
                 headers["Authorization"] = "JWT " + token
             data = None if body is None else json.dumps(body).encode()
             req = urllib.request.Request(api + path, data, headers, method=method)
             return json.load(urllib.request.urlopen(req, timeout=30))
-        for _ in range(180):
+        for _ in range(360):
             try:
                 settings = call("/settings/")
                 break
             except Exception:
                 time.sleep(5)
         else:
-            sys.exit("Baserow did not answer within 15 minutes")
+            sys.exit("Admin setup: Baserow did not answer within 30 minutes")
         if not settings.get("show_admin_signup_page"):
-            print("Baserow has an account already: nothing to change.")
-            sys.exit(0)
+            sys.exit(0)  # it has an account already
+        email = os.environ["BASEROW_ADMIN_EMAIL"]
         user = call("/user/", {
-            "name": "Admin",
-            "email": os.environ["BASEROW_ADMIN_EMAIL"],
-            "password": os.environ["BASEROW_ADMIN_PASSWORD"],
-            "authenticate": True,
+            "name": "Admin", "email": email,
+            "password": os.environ["BASEROW_ADMIN_PASSWORD"], "authenticate": True,
         })
         if not user["user"].get("is_staff"):
-            sys.exit("Someone else signed up first: their account is the instance admin.")
+            sys.exit("Admin setup: someone else signed up first; their account is the instance admin")
         call("/settings/update/", {"allow_new_signups": False}, "PATCH", user["access_token"])
-        print(os.environ["BASEROW_ADMIN_EMAIL"] + " is the instance admin; sign-up is off.")
-    depends_on: [baserow]
+        print("Admin setup: " + email + " is the instance admin; sign-up is off.")
+        SETUP
+        )
+        exec /baserow.sh start
+    volumes:
+      - data:/baserow/data
+    depends_on: [postgres, redis]
 
   postgres:
     image: postgres:18

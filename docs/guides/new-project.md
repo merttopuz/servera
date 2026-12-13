@@ -66,7 +66,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Pocket ID | Pocket ID (with volumes), Postgres | BSD-2-Clause |
 | Wallabag | Wallabag (with a volume), Postgres | MIT |
 | Joplin Server | Joplin Server, Postgres | Joplin Server Personal Use License |
-| Baserow | Baserow (with a volume), Admin setup (runs once, no port), Postgres, Redis | MIT |
+| Baserow | Baserow (with a volume), Postgres, Redis | MIT |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -130,7 +130,7 @@ becomes the admin instead, sign up right after deploying.
 | Pocket ID | The first person to open the domain creates the admin passkey on the setup page, which closes once claimed: finish it right after deploying. If the only admin is locked out, run `servera ssh -s "Pocket ID" -- /app/pocket-id one-time-access-token <user>` for a one-time sign-in link. |
 | Wallabag | `wallabag` with `WALLABAG_ADMIN_PASSWORD`. The first start installs it and replaces its published default password before serving, which takes a minute or two. Sign-up is off; add people from its admin menu, and set `SYMFONY__ENV__MAILER_DSN` to an SMTP server for email. |
 | Joplin Server | `admin@localhost` with `DEFAULT_ADMIN_PASSWORD`; change the email in your profile after signing in. Sign-up stays off (`SIGNUP_ENABLED`); make accounts for people in its admin pages, and point the Joplin apps at this service's domain to sync. |
-| Baserow | `admin@example.com` (`BASEROW_ADMIN_EMAIL`) with `BASEROW_ADMIN_PASSWORD`. Baserow's first account becomes its instance admin, so its Admin setup service signs that one up as soon as Baserow answers (the first start takes a few minutes), then turns off sign-up; invite people to a workspace, or turn sign-up back on in Admin → Settings. It does so on the first deploy only, so change the email and password in Baserow afterwards, not in the variables. If its log says someone else signed up first, remove these services and deploy the template again. |
+| Baserow | `admin@example.com` (`BASEROW_ADMIN_EMAIL`) with `BASEROW_ADMIN_PASSWORD`. Baserow's first account becomes its instance admin, so the template signs that one up as soon as Baserow answers (the first start takes a few minutes), then turns off sign-up; invite people to a workspace, or turn sign-up back on in Admin → Settings. It does so only while Baserow has no account, so change the email and password in Baserow afterwards, not in the variables. If its log says someone else signed up first, remove these services and deploy the template again. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are
