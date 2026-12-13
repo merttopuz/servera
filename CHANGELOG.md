@@ -29,6 +29,9 @@ How to write an entry:
   BookStack on MariaDB 11.8, with its first admin's password generated.
 - **Pocket ID template.** Lightweight, passkey-only OpenID Connect single sign-on, in one step:
   Pocket ID on Postgres with its data and cache on volumes.
+- **Audiobookshelf template.** Your audiobooks and podcasts, with apps that keep your listening
+  progress in sync, in one step: Audiobookshelf with its libraries on volumes and its root user's
+  password generated.
 
 ### Changed
 
