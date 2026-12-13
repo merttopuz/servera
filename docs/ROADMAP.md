@@ -244,7 +244,7 @@ change only in ways that keep working, and anything to remove is deprecated for 
 ## M4: Build pipeline
 
 - GitHub App: install, repo access, push and PR webhooks, commit statuses
-- Builders: Railpack (zero-config), Dockerfile, prebuilt image (public and private registries)
+- Builders: Railpack (zero-config), Dockerfile, static sites ([ADR 0048](adr/0048-static-builder.md)), prebuilt image (public and private registries)
 - Monorepo support: root directory, watch paths
 - Build cache, build logs streamed live, build timeouts and resource limits
 - Internal registry with garbage collection

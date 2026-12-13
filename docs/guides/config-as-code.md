@@ -54,7 +54,7 @@ export default defineConfig(({ environment }) => {
 | SDK | Meaning |
 |---|---|
 | `defineConfig(config)` or `defineConfig(({ environment }) => config)` | the default export; the function form gets the environment being planned/applied |
-| `service(name, options)` | an app: `source` (`{ repo, branch?, rootDir?, watchPaths?, autoDeploy? }` or `{ image }`), `build`, `deploy`, `networking`, `variables`, `domains`, `volumes`, `tcpProxies` |
+| `service(name, options)` | an app: `source` (`{ repo, branch?, rootDir?, watchPaths?, autoDeploy? }` or `{ image }`), `build` (`{ builder?: "railpack" \| "dockerfile" \| "static", buildCommand?, dockerfilePath?, staticDir?, spaFallback? }`, see [builds](builds.md)), `deploy`, `networking`, `variables`, `domains`, `volumes`, `tcpProxies` |
 | `postgres()`, `mysql()`, `mariadb()`, `redis()`, `mongo()` (optional name and options) | databases from templates; options `deploy`, `backup`, `variables`, `volumes`, `tcpProxy: true`; Postgres also `version` (`"16"`, `"17"`, `"18"`, for a new database) and `extensions` (`["vector", "postgis", "pg_cron"]`, see [databases](databases.md#extensions)); Redis also `version` (`"9"`, `"8"`); MySQL `version` (`"9.7"`, `"8.4"`); `mariadb()` with `version` (`"12.3"`, `"11.8"`, `"11.4"`, `"10.11"`) |
 | `svc.ref("VAR")`, `svc.privateDomain` | references resolved by Servera at deploy time |
 | `shared("VAR")` | a shared variable of the environment |
@@ -93,7 +93,7 @@ as Railway does. Values in the file win over the service settings for that deplo
 
 | Key | Effect |
 |---|---|
-| `build.builder` | `RAILPACK` (also `NIXPACKS`), or `DOCKERFILE` |
+| `build.builder` | `RAILPACK` (also `NIXPACKS`), or `DOCKERFILE` (Railway has no static builder; set **Static** in the service settings) |
 | `build.buildCommand`, `build.dockerfilePath` | as in the service's build settings |
 | `deploy.startCommand`, `preDeployCommand` (string or list, joined with `&&`) | as in the deploy settings |
 | `deploy.healthcheckPath`, `healthcheckTimeout` | health check |

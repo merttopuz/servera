@@ -862,6 +862,7 @@ const BUILDERS: Array<{ value: Builder | ''; label: string; description: string 
   { value: '', label: 'Automatic', description: 'The Dockerfile if the repository has one, otherwise Railpack.' },
   { value: 'railpack', label: 'Railpack', description: 'Detects the language and builds without a Dockerfile.' },
   { value: 'dockerfile', label: 'Dockerfile', description: 'Builds the Dockerfile with BuildKit.' },
+  { value: 'static', label: 'Static', description: 'Serves a folder of HTML, CSS and JS as it is, with no build step.' },
 ]
 
 function BuildSettings({ draft }: { draft: Draft }) {
@@ -871,7 +872,19 @@ function BuildSettings({ draft }: { draft: Draft }) {
       <Setting title="Builder" keywords="railpack dockerfile buildkit nixpacks">
         <ChoiceList label="Builder" value={(c.build.builder ?? '') as Builder | ''} onChange={(v) => set('build', { builder: v })} options={BUILDERS} />
       </Setting>
-      {c.build.builder === 'dockerfile' ? (
+      {c.build.builder === 'static' ? (
+        <>
+          <Setting title="Directory to serve" description="Relative to the root directory. Empty serves the root directory." keywords="static public dist root folder">
+            <Input aria-label="Directory to serve" spellCheck={false} placeholder="public" className="font-mono" value={c.build.staticDir ?? ''} onChange={(e) => set('build', { staticDir: e.target.value })} />
+          </Setting>
+          <Setting
+            title="Single-page app"
+            description="Paths with no file get index.html, so client-side routes load on refresh."
+            keywords="spa fallback index.html router"
+            action={<Switch label="Single-page app" checked={!!c.build.spaFallback} onChange={(on) => set('build', { spaFallback: on })} />}
+          />
+        </>
+      ) : c.build.builder === 'dockerfile' ? (
         <Setting title="Dockerfile path" description="Relative to the root directory." keywords="dockerfile">
           <Input aria-label="Dockerfile path" spellCheck={false} placeholder="Dockerfile" className="font-mono" value={c.build.dockerfilePath ?? ''} onChange={(e) => set('build', { dockerfilePath: e.target.value })} />
         </Setting>

@@ -626,7 +626,9 @@ type BuildRequest struct {
 	DockerfilePath string            `json:"dockerfilePath,omitempty"`
 	BuildCommand   string            `json:"buildCommand,omitempty"`
 	StartCommand   string            `json:"startCommand,omitempty"`
-	Env            map[string]string `json:"env"` // available to the build as variables/secrets
+	StaticDir      string            `json:"staticDir,omitempty"`   // static builder: the directory to serve
+	SPAFallback    bool              `json:"spaFallback,omitempty"` // static builder: unknown paths get index.html
+	Env            map[string]string `json:"env"`                   // available to the build as variables/secrets
 	Image          string            `json:"image"`
 	GitToken       string            `json:"gitToken,omitempty"`
 	// GitUser is the username beside GitToken: x-access-token (GitHub, and the default), oauth2

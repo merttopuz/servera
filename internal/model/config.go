@@ -53,12 +53,19 @@ type SourceConfig struct {
 const (
 	BuilderRailpack   = "railpack"
 	BuilderDockerfile = "dockerfile"
+	// BuilderStatic serves a directory of files with Caddy, without a build step (ADR 0048).
+	BuilderStatic = "static"
 )
 
 type BuildConfig struct {
-	Builder        string `json:"builder,omitempty" enum:"railpack,dockerfile,"` // railpack (default) | dockerfile
+	Builder        string `json:"builder,omitempty" enum:"railpack,dockerfile,static,"` // railpack (default) | dockerfile | static
 	DockerfilePath string `json:"dockerfilePath,omitempty"`
 	BuildCommand   string `json:"buildCommand,omitempty"`
+	// StaticDir is the directory the static builder serves, relative to the root directory
+	// (default: the root directory itself).
+	StaticDir string `json:"staticDir,omitempty"`
+	// SPAFallback makes the static builder answer paths with no file with index.html.
+	SPAFallback bool `json:"spaFallback,omitempty"`
 }
 
 // Restart policies, matching Docker's.
@@ -188,9 +195,12 @@ func (c ServiceConfig) Validate() error {
 		errs = append(errs, fmt.Errorf("source.type %q is not supported", c.Source.Type))
 	}
 	switch c.Build.Builder {
-	case "", BuilderRailpack, BuilderDockerfile:
+	case "", BuilderRailpack, BuilderDockerfile, BuilderStatic:
 	default:
 		errs = append(errs, fmt.Errorf("build.builder %q is not supported", c.Build.Builder))
+	}
+	if strings.Contains(c.Build.StaticDir, "..") || strings.HasPrefix(c.Build.StaticDir, "/") {
+		errs = append(errs, errors.New("build.staticDir must be a path inside the root directory"))
 	}
 	if strings.Contains(c.Build.DockerfilePath, "..") {
 		errs = append(errs, errors.New("build.dockerfilePath must not contain .."))

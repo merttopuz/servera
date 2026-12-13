@@ -53,6 +53,7 @@ record supersedes an earlier one.
 | [0045](0045-previews-and-ci-on-every-git-host.md) | Previews and Wait for CI on every Git host | Accepted |
 | [0046](0046-openapi-from-declared-routes.md) | The OpenAPI document, built from declared routes | Accepted |
 | [0047](0047-wal-archive-size-and-pitr-setting.md) | The WAL archive's size, and point-in-time recovery as a setting | Accepted |
+| [0048](0048-static-builder.md) | A static builder | Accepted |
 
 ## Template
 

@@ -25,10 +25,17 @@ declare module "servera/config" {
   }
 
   interface BuildOptions {
-    /** Default: the Dockerfile at the root if there is one, otherwise Railpack. */
-    builder?: "railpack" | "dockerfile";
+    /**
+     * Default: the Dockerfile at the root if there is one, otherwise Railpack. "static" serves a
+     * directory of files with Caddy, without a build step.
+     */
+    builder?: "railpack" | "dockerfile" | "static";
     buildCommand?: string;
     dockerfilePath?: string;
+    /** static: the directory to serve, relative to the root directory (default: the root directory). */
+    staticDir?: string;
+    /** static: answer paths with no file with index.html, for single-page apps (default false). */
+    spaFallback?: boolean;
   }
 
   interface DeployOptions {

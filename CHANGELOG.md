@@ -17,6 +17,11 @@ How to write an entry:
 
 - **Shlink template.** A URL shortener with visit stats and a REST API, in one step: Shlink on
   Postgres, managed from its web client with a generated API key.
+- **Static as a builder.** Settings → Build → **Static** serves a folder of HTML, CSS and JS as it
+  is, with Caddy and no build step, even in a repository Railpack would build as another language.
+  Pick the folder, and turn on **Single-page app** to answer unknown paths with `index.html`
+  (`builder: "static"`, `staticDir`, `spaFallback` in `servera.ts`)
+  ([builds](docs/guides/builds.md#static-sites)).
 
 ### Fixed
 

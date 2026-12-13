@@ -131,6 +131,20 @@ func (b *Builder) Build(ctx context.Context, req protocol.BuildRequest, logf Log
 			builder = model.BuilderRailpack
 		}
 	}
+	var staticDir string
+	if builder == model.BuilderStatic {
+		if staticDir, err = staticRoot(appDir, req.StaticDir); err != nil {
+			return nil, err
+		}
+		// Railpack's staticfile provider serves RAILPACK_STATIC_FILE_ROOT. It is added to the
+		// build's variables, which also become its secrets, so the plan and the secrets agree.
+		env := make(map[string]string, len(req.Env)+1)
+		for k, v := range req.Env {
+			env[k] = v
+		}
+		env["RAILPACK_STATIC_FILE_ROOT"] = staticDir
+		req.Env = env
+	}
 
 	bkc, err := bk.New(ctx, b.BuildKitAddr)
 	if err != nil {
@@ -214,7 +228,24 @@ func (b *Builder) Build(ctx context.Context, req protocol.BuildRequest, logf Log
 			return nil, fmt.Errorf("build failed: %w", err)
 		}
 	default:
-		logf("system", "Building with Railpack")
+		opts := &core.GenerateBuildPlanOptions{BuildCommand: req.BuildCommand, StartCommand: req.StartCommand}
+		if builder == model.BuilderStatic {
+			from := staticDir
+			if from == "." {
+				from = "the root directory"
+			}
+			logf("system", "Building as a static site from "+from)
+			cfgPath, cleanup, err := staticfileConfig(appDir)
+			if err != nil {
+				close(statusCh)
+				return nil, err
+			}
+			defer cleanup()
+			// No build or start command: the site is served as it is in the source.
+			opts = &core.GenerateBuildPlanOptions{ConfigFilePath: cfgPath}
+		} else {
+			logf("system", "Building with Railpack")
+		}
 		env := map[string]string{}
 		for k, v := range req.Env {
 			env[k] = v
@@ -224,15 +255,16 @@ func (b *Builder) Build(ctx context.Context, req protocol.BuildRequest, logf Log
 			close(statusCh)
 			return nil, err
 		}
-		result, err := core.GenerateBuildPlan(app, rpapp.NewEnvironment(&env), &core.GenerateBuildPlanOptions{
-			BuildCommand: req.BuildCommand,
-			StartCommand: req.StartCommand,
-		})
+		result, err := core.GenerateBuildPlan(app, rpapp.NewEnvironment(&env), opts)
 		if result != nil {
 			for _, l := range result.Logs {
+				if builder == model.BuilderStatic && staticNoise(l.Msg) {
+					continue
+				}
 				logf("build", strings.TrimSpace(l.Msg))
 			}
-			if len(result.DetectedProviders) > 0 {
+			// A static build ignores what Railpack detects, so naming it would only confuse.
+			if len(result.DetectedProviders) > 0 && builder != model.BuilderStatic {
 				logf("system", "Detected: "+strings.Join(result.DetectedProviders, ", "))
 			}
 		}
@@ -243,6 +275,13 @@ func (b *Builder) Build(ctx context.Context, req protocol.BuildRequest, logf Log
 		if !result.Success || result.Plan == nil {
 			close(statusCh)
 			return nil, errors.New("railpack could not determine how to build this app; add a Dockerfile or set build/start commands")
+		}
+		if builder == model.BuilderStatic && req.SPAFallback {
+			if err := withSPAFallback(result.Plan); err != nil {
+				logf("system", "Not adding the fallback to index.html: the source has its own Caddyfile")
+			} else {
+				logf("system", "Paths with no file are answered with index.html")
+			}
 		}
 		state, image, err := buildkit.ConvertPlanToLLB(result.Plan, buildkit.ConvertPlanOptions{
 			BuildPlatform: platform,
