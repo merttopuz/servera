@@ -58,6 +58,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | ntfy | ntfy (with cache and auth volumes) | Apache-2.0 |
 | Shlink | Shlink, Postgres | MIT |
 | Firefly III | Firefly III (with a volume), Cron (no port), Postgres | AGPL-3.0-or-later |
+| Actual Budget | Actual Budget (with a volume) | MIT |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -113,6 +114,7 @@ becomes the admin instead, sign up right after deploying.
 | ntfy | Starts with `NTFY_AUTH_DEFAULT_ACCESS=deny-all`. Open a shell with `servera ssh -s ntfy` and run `ntfy user add --role=admin admin` to create the first admin account. |
 | Shlink | No accounts: it is an API. Open app.getshlink.org (Shlink's web client, which runs in your browser), add a server with this service's URL and the API key, `INITIAL_API_KEY` in its Variables tab. Shlink saves the key on its first start only, so changing the variable later does not rotate it; make new keys with `servera ssh -s Shlink -- shlink api-key:generate`. Set `GEOLITE_LICENSE_KEY` (a free MaxMind key) to see where visits come from. |
 | Firefly III | The first account to register is the owner, and registration closes after it: register right after deploying. Its Cron service calls Firefly III's daily jobs (recurring transactions, auto-budgets, bill reminders) at 03:00. |
+| Actual Budget | Whoever opens it first sets the server password, and it cannot be set from a variable: open its domain and set yours right after deploying. If someone got there first, reset it with `servera ssh -s "Actual Budget" -- node /app/scripts/reset-password.js` and check its budgets. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are

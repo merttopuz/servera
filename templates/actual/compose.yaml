@@ -1,0 +1,22 @@
+# Actual Budget's sync server. A Servera template (templates/README.md); `docker compose up` runs it
+# too. Whoever opens it first sets the server password, and it cannot be set from a variable: open
+# the service's domain and set yours right after deploying. If someone else got there first, reset
+# it in a shell (`servera ssh -s "Actual Budget" -- node /app/scripts/reset-password.js`).
+x-servera:
+  name: Actual Budget
+  description: Personal budgeting with envelope budgets, synced across your devices.
+  category: Finance
+  website: https://actualbudget.org
+  license: MIT
+  icon: { color: "#6b46c1" }
+
+services:
+  actual-budget:
+    image: actualbudget/actual-server:26.12.0
+    x-servera: { name: Actual Budget }
+    ports: ["5006:5006"]
+    volumes:
+      - data:/data
+
+volumes:
+  data:
