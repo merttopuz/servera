@@ -98,6 +98,7 @@ belong to their owners and only name the app a template deploys.
 | Gotify | Gotify's mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/gotify.svg) (Apache-2.0) |
 | ntfy | ntfy's mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/ntfy.svg) (Apache-2.0) |
 | Shlink | its mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/shlink.svg) (Apache-2.0), drawn as a one-colour mark |
+| Stirling-PDF | its mark from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/stirling-pdf.svg) (Apache-2.0) |
 
 ## Adding a template
 

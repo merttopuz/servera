@@ -1,0 +1,29 @@
+# Stirling-PDF. A Servera template (templates/README.md); `docker compose up` runs it too. It handles
+# people's documents on a public domain, so sign-in is on: `admin` with STIRLING_ADMIN_PASSWORD (the
+# app's variables). The account is made on the first start only; change the password, and add
+# other users, in its settings. It wants about 4 GB of memory for OCR and office conversions.
+x-servera:
+  name: Stirling-PDF
+  description: Merge, split, convert, sign and edit PDF files in the browser.
+  category: Productivity
+  website: https://www.stirlingpdf.com
+  license: MIT
+  icon: { full: true }
+
+services:
+  stirling-pdf:
+    image: stirlingtools/stirling-pdf:3.6.0
+    x-servera: { name: Stirling-PDF }
+    ports: ["8080:8080"]
+    environment:
+      SECURITY_ENABLELOGIN: "true"
+      SECURITY_INITIALLOGIN_USERNAME: admin
+      SECURITY_INITIALLOGIN_PASSWORD: ${STIRLING_ADMIN_PASSWORD}
+    volumes:
+      # Settings and the user database.
+      - configs:/configs
+      - storage:/storage
+
+volumes:
+  configs:
+  storage:
