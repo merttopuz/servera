@@ -115,6 +115,16 @@ export function isApiError(err: unknown): err is ApiError {
   return err instanceof ApiError
 }
 
+/**
+ * Why a delete stopped when a database's final backup failed (code `final_backup_failed`), without
+ * the sentence around it (the whole message if that sentence changes); null for any other error.
+ * Nothing was deleted, and the delete can be sent again without that backup.
+ */
+export function finalBackupFailure(err: unknown): string | null {
+  if (!isApiError(err) || err.code !== 'final_backup_failed') return null
+  return err.message.replace(/^final backup failed, nothing was deleted: /, '')
+}
+
 /** A human-readable message for any thrown value. */
 export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message
@@ -280,8 +290,8 @@ export const api = {
     request<{ before: Record<UUID, { x: number; y: number }> }>('POST', `/projects/${projectId}/arrange`, { query: env(environmentId) }),
   updateService: (id: UUID, input: { name?: string; icon?: string; canvasX?: number; canvasY?: number }) =>
     request<Service>('PATCH', `/services/${id}`, { body: input }),
-  deleteService: (id: UUID, confirmName: string) =>
-    request<void>('DELETE', `/services/${id}`, { body: { confirmName } }),
+  deleteService: (id: UUID, confirmName: string, skipFinalBackup = false) =>
+    request<void>('DELETE', `/services/${id}`, { body: { confirmName, skipFinalBackup } }),
   config: (id: UUID, environmentId: UUID) =>
     request<ServiceConfig>('GET', `/services/${id}/config`, { query: env(environmentId) }),
   observability: (projectId: UUID, environmentId: UUID, metric: ObsMetric, since: string, services?: UUID[]) =>

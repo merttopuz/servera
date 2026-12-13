@@ -65,4 +65,4 @@ a client tells apart by more than the status, and it does not change; branch on 
 
 | Code | Status | When |
 |---|---|---|
-| `final_backup_failed` | 409 | Deleting a project or a database service stopped because a database's final backup failed. Nothing was deleted. A project can be deleted anyway by sending the delete again with `"skipFinalBackup": true`. |
+| `final_backup_failed` | 409 | Deleting a project or a database service stopped because a database's final backup failed. Nothing was deleted. Either can be deleted anyway by sending the delete again with `"skipFinalBackup": true`. |

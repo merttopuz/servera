@@ -263,24 +263,12 @@ func (s *Server) mysqlPointInTimeRestore(ctx context.Context, src Service, envID
 		return nsv, err
 	}
 	// Wait for it to run: the dump and the log are applied by its own server.
-	var active Deployment
-	for deadline := time.Now().Add(10 * time.Minute); ; {
-		d, err := s.store.GetDeployment(ctx, dep.ID)
-		if err == nil && d.Status == StatusActive && d.NodeID != nil {
-			active = d
-			break
-		}
-		if err == nil && (d.Status == StatusFailed || d.Status == StatusCrashed || d.Status == StatusCancelled) {
-			return nsv, fmt.Errorf("the restored database did not start: %s", d.StatusDetail)
-		}
-		if time.Now().After(deadline) {
-			return nsv, errors.New("the restored database did not start within 10 minutes")
-		}
-		select {
-		case <-ctx.Done():
-			return nsv, ctx.Err()
-		case <-time.After(2 * time.Second):
-		}
+	if err := s.waitDeployment(ctx, dep.ID, 10*time.Minute); err != nil {
+		return nsv, fmt.Errorf("the restored database did not start: %w", err)
+	}
+	active, err := s.store.GetDeployment(ctx, dep.ID)
+	if err != nil || active.NodeID == nil {
+		return nsv, errors.New("the restored database has no running deployment")
 	}
 	env, err := s.store.DeploymentEnv(ctx, active.ID)
 	if err != nil {

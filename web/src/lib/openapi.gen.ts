@@ -183,6 +183,8 @@ export interface components {
         DeleteServiceRequest: {
             /** @description The service's name, typed to confirm. */
             confirmName: string;
+            /** @description Delete even when the database's final backup fails (409 final_backup_failed). */
+            skipFinalBackup?: boolean;
         };
         DeployConfig: {
             cronSchedule?: string;

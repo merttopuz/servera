@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { DeleteServiceDialog } from '@/components/DeleteServiceDialog'
 import { ServiceIcon } from '@/components/ServiceIcon'
 import { GitProviderMark } from '@/components/GitProviderMark'
 import { Button } from '@/components/ui/Button'
@@ -1301,17 +1302,6 @@ function DangerSettings({ ctx, onDeleted }: { ctx: ServicePanelContext; onDelete
   const { service } = ctx.node
   const isDatabase = service.kind === 'database'
   const [open, setOpen] = useState(false)
-  const qc = useQueryClient()
-  const del = useMutation({
-    mutationFn: () => api.deleteService(service.id, service.name),
-    onSuccess: () => {
-      setOpen(false)
-      toast.success(`${service.name} deleted`)
-      onDeleted()
-      void qc.invalidateQueries({ queryKey: ['canvas', ctx.projectId] })
-      void qc.invalidateQueries({ queryKey: keys.projects })
-    },
-  })
   return (
     <Setting
       title="Delete service"
@@ -1327,17 +1317,7 @@ function DangerSettings({ ctx, onDeleted }: { ctx: ServicePanelContext; onDelete
         </Button>
       }
     >
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={`Delete ${service.name}?`}
-        description={isDatabase ? 'A final backup is taken first. Large databases take a while.' : 'Running deployments stop in every environment.'}
-        confirmLabel="Delete Service"
-        confirmText={service.name}
-        danger
-        loading={del.isPending}
-        onConfirm={() => del.mutate()}
-      />
+      <DeleteServiceDialog service={service} projectId={ctx.projectId} open={open} onOpenChange={setOpen} onDeleted={onDeleted} />
     </Setting>
   )
 }

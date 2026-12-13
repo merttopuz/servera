@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { api, ApiError } from './api'
+import { api, ApiError, finalBackupFailure } from './api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -24,4 +24,11 @@ test('an error without a code has none', async () => {
   answer(404, { error: 'not found' })
   const err = await api.deleteProject('p1', 'Shop').catch((e: unknown) => e)
   expect(err).toMatchObject({ status: 404, message: 'not found', code: undefined })
+})
+
+test('a failed final backup gives its cause; other errors give none', async () => {
+  answer(409, { error: 'final backup failed, nothing was deleted: the database is not running', code: 'final_backup_failed' })
+  expect(finalBackupFailure(await api.deleteService('s1', 'Postgres').catch((e: unknown) => e))).toBe('the database is not running')
+  answer(409, { error: 'deployment is not running' })
+  expect(finalBackupFailure(await api.deleteService('s1', 'Postgres').catch((e: unknown) => e))).toBeNull()
 })

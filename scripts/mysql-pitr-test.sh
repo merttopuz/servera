@@ -2,7 +2,8 @@
 # Point-in-time recovery for MySQL and MariaDB (ADR 0036) end to end against the local dev stack. For
 # each: a backup records its binary log position; writes before and after a target second, with a log
 # rotation among them; a restore to that second makes a new database holding exactly what was committed
-# by then; a time before the first backup is refused; the source is unchanged.
+# by then; a time before the first backup is refused; the source is unchanged; deleting the new MySQL
+# database while it is restored ends the restore at once.
 #
 # Usage: scripts/mysql-pitr-test.sh [mysql|mariadb]...   (both by default)
 set -euo pipefail
@@ -65,6 +66,27 @@ for engine in "${ENGINES[@]}"; do
   expect "the source is unchanged" "$(sql "$DB" "select group_concat(id order by id) from t" | json 'd["rows"][0][0]')" "1,3"
   BEFORE=$(python3 -c "import datetime,sys; import re; t=datetime.datetime.fromisoformat(re.sub(r'\\.\\d+', '', sys.argv[1]).replace('Z','+00:00')); print((t-datetime.timedelta(minutes=5)).strftime('%Y-%m-%dT%H:%M:%SZ'))" "$BACKUP_AT")
   expect "a time before the first backup is refused" "$(status POST "/services/$DB/pitr?environment=$ENV" "{\"targetTime\":\"$BEFORE\"}")" "422"
+
+  # MySQL only: a MariaDB database runs within seconds, often before the test can delete it.
+  if [ "$engine" = mysql ]; then
+    step "$engine: deleting the new database while it is restored ends the restore"
+    status POST "/services/$DB/pitr?environment=$ENV" "{\"targetTime\":\"$TARGET\"}" >"$WORK/pitr-code" &
+    PITR=$!
+    RESTORING=""
+    for _ in $(seq 1 120); do
+      RESTORING=$(api GET "/projects/$P/canvas?environment=$ENV" | json "next((s['service']['id'] + ' ' + s['service']['name'] for s in d['services'] if '(restored' in s['service']['name'] and s['service']['id'] != '$NID'), '')")
+      [ -n "$RESTORING" ] && break
+      sleep 0.5
+    done
+    [ -n "$RESTORING" ] || fail "the restore made no new database"
+    api DELETE "/services/${RESTORING%% *}" "$(python3 -c 'import json,sys; print(json.dumps({"confirmName": sys.argv[1]}))' "${RESTORING#* }")" >/dev/null
+    for _ in $(seq 1 30); do kill -0 "$PITR" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$PITR" 2>/dev/null; then
+      kill "$PITR"
+      fail "the restore still waits 30 s after its database was deleted"
+    fi
+    expect "the restore ends, saying its database is gone" "$(cat "$WORK/pitr-code") $(json 'd["error"]' <"$WORK/body" | grep -o removed)" "409 removed"
+  fi
 done
 
 printf '\n\033[1;32mMySQL point-in-time recovery test passed.\033[0m\n'
