@@ -19,6 +19,8 @@ export default defineConfig({
         target: apiTarget,
         // Keep the browser's Host so the API's same-origin check sees localhost:5173.
         changeOrigin: false,
+        // The terminal's exec WebSocket goes through the same proxy.
+        ws: true,
         configure: (proxy) => {
           // Server-sent events must not be buffered or compressed by the proxy.
           proxy.on('proxyRes', (proxyRes) => {

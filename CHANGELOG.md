@@ -17,6 +17,11 @@ How to write an entry:
 
 - **Shlink template.** A URL shortener with visit stats and a REST API, in one step: Shlink on
   Postgres, managed from its web client with a generated API key.
+- **A terminal in the dashboard.** A service's Terminal tab opens a shell in its running container,
+  and a database's also opens its client (`psql`, `mysql`, `valkey-cli`, `mongosh`): the same
+  sessions as `servera ssh` and `servera connect`, with the same rules. Any member can open a shell
+  in an app; a database's shell and client need a project admin, and the tab is not shown to others
+  there. Every session is written to the audit log ([CLI guide](docs/guides/cli.md#shells-and-commands)).
 
 ### Fixed
 

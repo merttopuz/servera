@@ -183,6 +183,12 @@ servera volume files download 18/docker/PG_VERSION -s Postgres
 The remote exit code becomes the CLI's exit code. Sessions go through the control plane, which
 checks your project role and writes an audit log entry; nothing is opened on the nodes.
 
+The dashboard has the same sessions in a service's **Terminal** tab: a shell in the running
+container, and for a database a **Database client** tab that opens what `servera connect` opens.
+The same rules apply: any member can open a shell, the database client needs a project admin, and
+each session is written to the audit log. When a service runs more than one replica, the tab picks
+which one. **Restart** opens a fresh session; the old one ends when you leave the tab.
+
 ## Backups and point-in-time recovery
 
 ```bash

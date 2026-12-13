@@ -75,7 +75,7 @@ lists what is done (✅) and what remains.
   MariaDB, Redis and MongoDB (rows counted on both sides), a guided cutover (pause Railway's apps, last copy, DNS through Cloudflare, certificates)
   with Move Back ([ADR 0025](adr/0025-moving-from-railway.md)); ○ continuous replication until the
   switch for large databases; ○ automated volume copy of apps
-- ✅ Dashboard: projects, Railway-style canvas, service panel (deployments, live build/runtime logs,
+- ✅ Dashboard: projects, Railway-style canvas, service panel (deployments, live build/runtime logs, a terminal into the container,
   variables with references suggested as they are typed, metrics, settings, domains, volumes, backups, data import),
   environments, shared variables, connection lines between services, undeployed-change states, observability dashboards per environment, a central searchable log store per environment, nodes, ⌘K palette, Railway import wizard, dark/light themes
 - ✅ Off-site backups (SFTP / S3, age-encrypted) with recovery key, continuous WAL archiving and

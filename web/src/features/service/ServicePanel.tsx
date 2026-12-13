@@ -19,6 +19,7 @@ import { DeploymentSheet, DeploymentsTab } from './DeploymentsTab'
 import { LogsTab } from './LogsTab'
 import { OverviewTab } from './OverviewTab'
 import { SettingsTab } from './SettingsTab'
+import { TerminalTab } from './TerminalTab'
 import { VariablesTab } from './VariablesTab'
 
 export interface ServicePanelContext {
@@ -47,6 +48,7 @@ function sectionsFor(kind: string, standby = false): Array<{ id: ServiceTab; lab
       // A standby's backups are its database's (ADR 0032).
       ...(standby ? [] : [{ id: 'backups' as ServiceTab, label: 'Backups' }]),
       { id: 'logs', label: 'Logs' },
+      { id: 'terminal', label: 'Terminal' },
       { id: 'variables', label: 'Variables' },
       { id: 'settings', label: 'Settings' },
     ]
@@ -55,6 +57,7 @@ function sectionsFor(kind: string, standby = false): Array<{ id: ServiceTab; lab
     { id: 'overview', label: 'Overview' },
     { id: 'deployments', label: 'Deployments' },
     { id: 'logs', label: 'Logs' },
+    { id: 'terminal', label: 'Terminal' },
     { id: 'variables', label: 'Variables' },
     { id: 'settings', label: 'Settings' },
   ]
@@ -65,7 +68,7 @@ const aliases: Partial<Record<ServiceTab, ServiceTab>> = { metrics: 'overview', 
 
 /**
  * The inspector (experience.md): the selected service, beside the canvas so the context stays in
- * view. A segmented control switches its sections; 1–5 on the keyboard too.
+ * view. A segmented control switches its sections; their numbers on the keyboard too.
  */
 export function ServicePanel({
   projectId,
@@ -228,6 +231,9 @@ export function ServicePanel({
               </TabsContent>
               <TabsContent value="logs" className="h-full focus:outline-none">
                 <LogsTab ctx={ctx} />
+              </TabsContent>
+              <TabsContent value="terminal" className="h-full focus:outline-none">
+                <TerminalTab ctx={ctx} />
               </TabsContent>
               <TabsContent value="variables" className="h-full overflow-y-auto focus:outline-none">
                 <VariablesTab ctx={ctx} />
