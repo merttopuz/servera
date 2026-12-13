@@ -34,6 +34,9 @@ How to write an entry:
   replaced with a generated password before it first serves.
 - **Joplin Server template.** Sync for the Joplin notes apps, with sharing and multiple users, in
   one step: Joplin Server on Postgres, with sign-up off and the first admin's password generated.
+- **Matomo template.** Web analytics that keeps the data on your own server, with goals and
+  ecommerce reports, and funnels or heatmaps through plugins, in one step: Matomo on MariaDB 11.8,
+  installed with its superuser's password generated, so its setup wizard is never open.
 
 ### Changed
 
