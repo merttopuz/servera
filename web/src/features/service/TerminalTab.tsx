@@ -69,7 +69,8 @@ export function TerminalTab({ ctx }: { ctx: ServicePanelContext }) {
         <p className="min-w-0 flex-1 truncate text-[13px] text-fg-muted" aria-live="polite">
           {state.kind === 'connecting' && 'Connecting…'}
           {state.kind === 'open' && (mode === 'db' ? 'Connected to the database client.' : 'Connected to the container.')}
-          {state.kind === 'ended' && `Session ended${state.code !== undefined ? ` (exit code ${state.code})` : ''}.`}
+          {state.kind === 'ended' &&
+            (state.noShell ? 'This image has no shell.' : `Session ended${state.code !== undefined ? ` (exit code ${state.code})` : ''}.`)}
           {state.kind === 'error' && <span className="text-danger">{state.message}</span>}
         </p>
         <Button size="sm" variant={ended ? 'secondary' : 'ghost'} icon={<RefreshCw className="size-3.5" />} onClick={reconnect}>

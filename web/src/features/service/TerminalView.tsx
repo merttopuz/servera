@@ -10,7 +10,8 @@ export type { TerminalMode } from './terminalProtocol'
 export type TerminalState =
   | { kind: 'connecting' }
   | { kind: 'open' }
-  | { kind: 'ended'; code?: number }
+  /** noShell: the shell could not start (exit 127 before anything was typed): the image has none. */
+  | { kind: 'ended'; code?: number; noShell?: boolean }
   | { kind: 'error'; message: string }
 
 /** The terminal's colours from the dashboard's own, so it follows the light and dark appearance. */
@@ -64,6 +65,7 @@ export default function TerminalView({
     term.focus()
 
     let opened = false
+    let typed = false
     let finished = false
     const finish = (s: TerminalState) => {
       if (finished) return
@@ -91,7 +93,7 @@ export default function TerminalView({
       if ((m.type === 'stdout' || m.type === 'stderr') && m.data) term.write(fromBase64(m.data))
       else if (m.type === 'exit') {
         term.write(`\r\n\x1b[2m[session ended, exit code ${m.code ?? 0}]\x1b[0m\r\n`)
-        finish({ kind: 'ended', code: m.code })
+        finish({ kind: 'ended', code: m.code, noShell: mode === 'shell' && m.code === 127 && !typed })
       } else if (m.type === 'error') finish({ kind: 'error', message: m.message || 'The terminal could not start.' })
     }
     ws.onclose = () => {
@@ -108,7 +110,10 @@ export default function TerminalView({
         })
     }
 
-    const input = term.onData((d) => send({ type: 'stdin', data: toBase64(d) }))
+    const input = term.onData((d) => {
+      typed = true
+      send({ type: 'stdin', data: toBase64(d) })
+    })
     const resized = term.onResize(({ cols, rows }) => send({ type: 'resize', cols, rows }))
     const ro = new ResizeObserver(() => {
       try {
@@ -136,5 +141,7 @@ export default function TerminalView({
     }
   }, [serviceId, environmentId, mode, replica])
 
-  return <div ref={box} className="h-full w-full" aria-label="Terminal" />
+  // letter-spacing: the page's slight negative tracking (for Inter) made xterm measure a cell
+  // narrower than the glyphs it then draws, which cut the last column off.
+  return <div ref={box} className="h-full w-full [letter-spacing:normal]" aria-label="Terminal" />
 }
