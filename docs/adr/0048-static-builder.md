@@ -21,8 +21,13 @@ and its settings are expensive to change once released (issue #46).
 1. **A third builder, `static`**, next to `railpack` and `dockerfile`, in the service's build
    settings, `servera.ts`, `servera.json` and the API. Two settings come with it:
    - `staticDir`: the directory to serve, relative to the service's root directory. Empty serves
-     the root directory. It must be inside the source; a directory that is a symlink out of it
-     fails the build, like the root directory.
+     `public` when the source has that folder, otherwise the root directory (`.` asks for the root
+     directory explicitly). The root also holds whatever else is in the repository, so it is served
+     only when there is nothing more specific. The folder must be inside the source; a folder that
+     is a symlink out of it fails the build, like the root directory. It may contain only letters,
+     digits and `. _ - @ + ~ /`: Railpack writes it unquoted into its Caddyfile (`root * <dir>`),
+     so whitespace, braces, quotes, `#` and control characters could add directives. The control
+     plane validates it, and the agent checks it again before a build.
    - `spaFallback`: paths with no file are answered with `index.html`, for single-page apps whose
      router runs in the browser. Off by default, so a missing page is a 404.
 2. **It is Railpack's `staticfile` provider, forced.** The agent selects the provider with a
@@ -31,13 +36,20 @@ and its settings are expensive to change once released (issue #46).
    Railpack as a path relative to it, so it is never copied into the image. The image is the one
    Railpack builds for a static site it detects on its own: Caddy 2, the files, security headers,
    compression, `/health`, and the same build cache. There is one image path to maintain.
-3. **No build step.** The build and start commands are not used with `static`. A site that needs a
+3. **No build step.** The build and start commands are not used with `static`, and neither are
+   the variables that would undo the forced provider: `RAILPACK_CONFIG_FILE` (another config file,
+   with its own provider), `RAILPACK_INSTALL_CMD`, `RAILPACK_BUILD_CMD` and `RAILPACK_START_CMD`. A site that needs a
    build (Vite, Astro, Hugo...) stays on Railpack, which detects those and serves their output.
 4. **The fallback is added to Railpack's Caddyfile.** Railpack turns its fallback on only from a
    `Staticfile` in the source, so the agent extends the Caddyfile's `try_files` line in the plan.
    A `Staticfile` that already turns it on is respected; a source that brings its own Caddyfile is
    served with it as it is, and the build log says the fallback was not added.
-5. **The build log says what happens:** "Building as a static site from <dir>".
+5. **The build log says what happens:** "Building as a static site from <dir>", with the folder
+   it chose.
+6. **Agents that know it.** An agent from before this builder would build the service with plain
+   Railpack and ignore the folder, so a repository with a `package.json` would run as a Node app.
+   Agents announce `static-build` in their features, and the control plane refuses to build a
+   static service on a server whose agent does not, asking to upgrade it.
 
 ## Alternatives considered
 

@@ -136,14 +136,8 @@ func (b *Builder) Build(ctx context.Context, req protocol.BuildRequest, logf Log
 		if staticDir, err = staticRoot(appDir, req.StaticDir); err != nil {
 			return nil, err
 		}
-		// Railpack's staticfile provider serves RAILPACK_STATIC_FILE_ROOT. It is added to the
-		// build's variables, which also become its secrets, so the plan and the secrets agree.
-		env := make(map[string]string, len(req.Env)+1)
-		for k, v := range req.Env {
-			env[k] = v
-		}
-		env["RAILPACK_STATIC_FILE_ROOT"] = staticDir
-		req.Env = env
+		// Railpack's staticfile provider serves RAILPACK_STATIC_FILE_ROOT.
+		req.Env = staticEnv(req.Env, staticDir)
 	}
 
 	bkc, err := bk.New(ctx, b.BuildKitAddr)

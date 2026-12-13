@@ -989,6 +989,10 @@ const FeatureVolumeGC = "volume-gc"
 // FeatureTakeover: the agent votes on database registers and guards their primaries (ADR 0033).
 const FeatureTakeover = "takeover"
 
+// FeatureStaticBuild: the agent knows the static builder and its settings (ADR 0048). An older
+// agent would build such a service with plain Railpack and ignore the folder to serve.
+const FeatureStaticBuild = "static-build"
+
 // VolumeBackupRequest archives an app's volume into the node's backup directory (ADR 0035).
 type VolumeBackupRequest struct {
 	BackupID string `json:"backupId"`

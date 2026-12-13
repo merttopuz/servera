@@ -616,11 +616,18 @@
             "enum": [
               "railpack",
               "dockerfile",
+              "static",
               ""
             ],
             "type": "string"
           },
           "dockerfilePath": {
+            "type": "string"
+          },
+          "spaFallback": {
+            "type": "boolean"
+          },
+          "staticDir": {
             "type": "string"
           }
         },

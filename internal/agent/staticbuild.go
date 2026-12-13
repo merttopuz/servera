@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/railwayapp/railpack/core/plan"
+
+	"github.com/tayfunerbilen/servera/internal/model"
 )
 
 // The static builder (ADR 0048) is Railpack's staticfile provider, forced past the providers that
@@ -15,15 +17,27 @@ import (
 // The image is built and cached exactly like a static site Railpack detects on its own.
 
 // staticRoot checks the directory to serve and returns it relative to the build context, in the
-// form Railpack's Caddyfile expects ("." for the context itself).
+// form Railpack's Caddyfile expects ("." for the context itself). Empty means public when the
+// source has that folder, otherwise the root directory: the root also holds whatever else is in
+// the repository, so it is served only when there is nothing more specific.
 func staticRoot(appDir, dir string) (string, error) {
-	rel := filepath.ToSlash(filepath.Clean("/" + strings.TrimSpace(dir)))[1:]
-	if rel == "" {
-		return ".", nil
+	// Checked again here, not only by the control plane: the folder goes into the Caddyfile.
+	if err := model.ValidStaticDir(dir); err != nil {
+		return "", err
 	}
 	root, err := filepath.EvalSymlinks(appDir)
 	if err != nil {
 		return "", err
+	}
+	rel := filepath.ToSlash(filepath.Clean("/" + dir))[1:]
+	if dir == "" {
+		if _, err := os.Lstat(filepath.Join(root, "public")); err != nil {
+			return ".", nil
+		}
+		rel, dir = "public", "public" // checked below like a folder that was asked for
+	}
+	if rel == "" { // "." or "./": the root directory, asked for
+		return ".", nil
 	}
 	real, err := containedPath(root, rel)
 	if err != nil {
@@ -33,6 +47,25 @@ func staticRoot(appDir, dir string) (string, error) {
 		return "", fmt.Errorf("the directory to serve, %q, is not a directory", dir)
 	}
 	return rel, nil
+}
+
+// staticIgnoredEnv are the Railpack variables that would undo what the static builder forces: another
+// config file (and with it another provider), or commands that add a build step or replace Caddy.
+var staticIgnoredEnv = []string{"RAILPACK_CONFIG_FILE", "RAILPACK_INSTALL_CMD", "RAILPACK_BUILD_CMD", "RAILPACK_START_CMD"}
+
+// staticEnv is the build's variables for a static build: the service's, without staticIgnoredEnv,
+// and with the folder to serve. They are also the build's secrets, so the plan and the secrets
+// agree.
+func staticEnv(env map[string]string, root string) map[string]string {
+	out := make(map[string]string, len(env)+1)
+	for k, v := range env {
+		out[k] = v
+	}
+	for _, k := range staticIgnoredEnv {
+		delete(out, k)
+	}
+	out["RAILPACK_STATIC_FILE_ROOT"] = root
+	return out
 }
 
 // staticfileConfig writes a Railpack config file that selects the staticfile provider, outside the

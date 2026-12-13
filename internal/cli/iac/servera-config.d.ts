@@ -32,7 +32,11 @@ declare module "servera/config" {
     builder?: "railpack" | "dockerfile" | "static";
     buildCommand?: string;
     dockerfilePath?: string;
-    /** static: the directory to serve, relative to the root directory (default: the root directory). */
+    /**
+     * static: the directory to serve, relative to the root directory. Default: "public" when the
+     * source has it, otherwise the root directory ("." asks for the root directory). Letters,
+     * digits and . _ - @ + ~ / only.
+     */
     staticDir?: string;
     /** static: answer paths with no file with index.html, for single-page apps (default false). */
     spaFallback?: boolean;

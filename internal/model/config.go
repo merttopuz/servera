@@ -62,7 +62,7 @@ type BuildConfig struct {
 	DockerfilePath string `json:"dockerfilePath,omitempty"`
 	BuildCommand   string `json:"buildCommand,omitempty"`
 	// StaticDir is the directory the static builder serves, relative to the root directory
-	// (default: the root directory itself).
+	// (default: public if the source has one, otherwise the root directory). See ValidStaticDir.
 	StaticDir string `json:"staticDir,omitempty"`
 	// SPAFallback makes the static builder answer paths with no file with index.html.
 	SPAFallback bool `json:"spaFallback,omitempty"`
@@ -160,6 +160,23 @@ var (
 	branchRe = regexp.MustCompile(`^[a-zA-Z0-9._/-]+$`)
 )
 
+// staticDirRe is what a folder to serve may be made of. Railpack writes the folder into its
+// Caddyfile unquoted (`root * <dir>`), so whitespace, braces, quotes, # and control characters
+// could add directives or cut the line; only letters, digits and . _ - @ + ~ / are allowed.
+var staticDirRe = regexp.MustCompile(`^[\p{L}\p{N}._@+~/-]*$`)
+
+// ValidStaticDir checks the static builder's folder: empty, or a relative path inside the root
+// directory made only of safe characters. The agent checks it again before a build.
+func ValidStaticDir(dir string) error {
+	if !staticDirRe.MatchString(dir) {
+		return errors.New("use only letters, digits and . _ - @ + ~ / in the folder to serve")
+	}
+	if strings.HasPrefix(dir, "/") || dir == ".." || strings.HasPrefix(dir, "../") || strings.Contains(dir, "/../") || strings.HasSuffix(dir, "/..") {
+		return errors.New("the folder to serve must be inside the root directory")
+	}
+	return nil
+}
+
 // Validate checks a config for errors a user can fix.
 var extensionName = regexp.MustCompile(`^[a-z0-9_-]{1,63}$`)
 
@@ -199,8 +216,8 @@ func (c ServiceConfig) Validate() error {
 	default:
 		errs = append(errs, fmt.Errorf("build.builder %q is not supported", c.Build.Builder))
 	}
-	if strings.Contains(c.Build.StaticDir, "..") || strings.HasPrefix(c.Build.StaticDir, "/") {
-		errs = append(errs, errors.New("build.staticDir must be a path inside the root directory"))
+	if err := ValidStaticDir(c.Build.StaticDir); err != nil {
+		errs = append(errs, fmt.Errorf("build.staticDir: %w", err))
 	}
 	if strings.Contains(c.Build.DockerfilePath, "..") {
 		errs = append(errs, errors.New("build.dockerfilePath must not contain .."))

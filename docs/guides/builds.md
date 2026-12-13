@@ -27,17 +27,24 @@ not when the repository also has a `package.json` or another language's files; *
 serves the folder you choose ([ADR 0048](../adr/0048-static-builder.md)).
 
 - **Directory to serve** (`staticDir`): relative to the root directory, for example `public` or
-  `docs/site`. Empty serves the root directory. It must exist in the source.
+  `docs/site`. Left empty, it is `public` when the source has that folder, and otherwise the root
+  directory itself; `.` serves the root directory even when there is a `public` folder. Everything
+  in the served folder can be downloaded, so with the root directory that includes files such as
+  `package.json`; prefer a folder that holds only the site. It must exist in the source, and may
+  contain only letters, digits and `. _ - @ + ~ /`.
 - **Single-page app** (`spaFallback`, off by default): paths with no file are answered with
   `index.html`, so a client-side route such as `/settings/profile` loads on refresh. Off, a missing
-  page is a 404 (or your `404.html`).
+  page is a 404 (or your `404.html`). With it on, `/health` also answers with `index.html` (still
+  `200`), as with Railpack's own fallback.
 
 The site is served by Caddy on `$PORT` with compression, common security headers and a `/health`
 path, the same image Railpack builds for a static site it detects. `.git` and `.env` files are
-never served. The build log says `Building as a static site from <dir>`. There is no build step,
+never served. The build log says `Building as a static site from <dir>`, with the folder it chose. There is no build step,
 so the build command is not used: a site that needs one (Vite, Astro, Hugo...) stays on Railpack,
-which builds it and serves its output. A `Caddyfile` at the root directory replaces the
-generated one, and then the single-page app setting is yours to add to it.
+which builds it and serves its output. Railpack's `RAILPACK_CONFIG_FILE`, `RAILPACK_INSTALL_CMD`,
+`RAILPACK_BUILD_CMD` and `RAILPACK_START_CMD` variables are not passed to a static build, since
+they would switch it back to another provider or replace Caddy. A `Caddyfile` at the root directory
+replaces the generated one, and then the single-page app setting is yours to add to it.
 
 ## Dockerfile notes
 

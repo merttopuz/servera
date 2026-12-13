@@ -23,19 +23,52 @@ func TestStaticRoot(t *testing.T) {
 		in, want string
 		fails    bool
 	}{
-		{"", ".", false},
+		{"", ".", false}, // no public folder at the root: the root directory
 		{".", ".", false},
-		{"/", ".", false},
 		{"site", "site", false},
 		{"./site/public/", "site/public", false},
-		{"../site", "site", false}, // cleaned against the source root, never above it
+		{"/", "", true},
+		{"../site", "", true},
 		{"missing", "", true},
 		{"README.md", "", true},
+		// The folder is written into Caddy's config unquoted: nothing that could add to it.
+		{"site\nroot * /", "", true},
+		{"site }", "", true},
+		{"{env.HOME}", "", true},
+		{"site #", "", true},
+		{"my site", "", true},
 	} {
 		got, err := staticRoot(dir, tc.in)
 		if tc.fails != (err != nil) || got != tc.want {
 			t.Errorf("staticRoot(%q) = %q, %v; want %q (fails %v)", tc.in, got, err, tc.want, tc.fails)
 		}
+	}
+}
+
+func TestStaticRootDefaultsToPublic(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "public"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []string{"", "."} {
+		got, err := staticRoot(dir, in)
+		want := map[string]string{"": "public", ".": "."}[in]
+		if err != nil || got != want {
+			t.Errorf("staticRoot(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+}
+
+func TestStaticEnv(t *testing.T) {
+	in := map[string]string{"API_URL": "https://x", "RAILPACK_CONFIG_FILE": "other.json", "RAILPACK_BUILD_CMD": "npm run build",
+		"RAILPACK_INSTALL_CMD": "npm ci", "RAILPACK_START_CMD": "node server.js", "RAILPACK_STATIC_FILE_ROOT": "dist"}
+	got := staticEnv(in, "site")
+	want := map[string]string{"API_URL": "https://x", "RAILPACK_STATIC_FILE_ROOT": "site"}
+	if len(got) != len(want) || got["API_URL"] != want["API_URL"] || got["RAILPACK_STATIC_FILE_ROOT"] != "site" {
+		t.Fatalf("staticEnv = %v, want %v", got, want)
+	}
+	if in["RAILPACK_CONFIG_FILE"] != "other.json" {
+		t.Fatal("staticEnv changed the service's variables")
 	}
 }
 
@@ -46,6 +79,12 @@ func TestStaticRootRejectsSymlinkOut(t *testing.T) {
 	}
 	if _, err := staticRoot(dir, "out"); err == nil {
 		t.Fatal("a directory that links out of the source was accepted")
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(dir, "public")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := staticRoot(dir, ""); err == nil {
+		t.Fatal("a public folder that links out of the source was served by default")
 	}
 }
 
@@ -110,7 +149,8 @@ func TestStaticPlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"RAILPACK_STATIC_FILE_ROOT": root}
+	write("railpack.json", `{"provider":"node"}`)
+	env := staticEnv(map[string]string{"RAILPACK_CONFIG_FILE": "railpack.json"}, root)
 	res, err := core.GenerateBuildPlan(app, rpapp.NewEnvironment(&env), &core.GenerateBuildPlanOptions{ConfigFilePath: cfg})
 	if err != nil {
 		t.Fatal(err)

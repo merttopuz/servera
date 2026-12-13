@@ -156,8 +156,10 @@ export interface components {
         BuildConfig: {
             buildCommand?: string;
             /** @enum {string} */
-            builder?: "railpack" | "dockerfile" | "";
+            builder?: "railpack" | "dockerfile" | "static" | "";
             dockerfilePath?: string;
+            spaFallback?: boolean;
+            staticDir?: string;
         };
         CreateServiceRequest: {
             /** Format: double */
