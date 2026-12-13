@@ -40,6 +40,11 @@ How to write an entry:
 - **A service built from GitHub shows GitHub's mark again** on the projects page, in search and
   in variable references. Since GitLab, Gitea and Forgejo were added, these places knew only that
   the source was a repository, not where it lives, and drew a plain branch.
+- **A template's or Compose file's service is reached by its Compose name** (#89), as the
+  templates' README says, even when `x-servera` gives it another name. It was reached by the slug
+  of that name (`firefly-iii` instead of `firefly`), so another service that called it by its
+  Compose name could not find it. Paperless-ngx and Wiki.js are now `paperless` and `wikijs` on
+  the private network. Services that already exist keep their names.
 
 ## v0.1.0-rc.14 (2026-12-13)
 
