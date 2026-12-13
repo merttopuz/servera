@@ -13,6 +13,8 @@ How to write an entry:
 
 ## Unreleased
 
+## v0.1.0-rc.14 (2026-12-13)
+
 ### Added
 
 - **A database service can be deleted without its final backup** when that backup fails (a
@@ -33,6 +35,8 @@ How to write an entry:
   sessions as `servera ssh` and `servera connect`, with the same rules. Any member can open a shell
   in an app; a database's shell and client need a project admin, and the tab is not shown to others
   there. Every session is written to the audit log ([CLI guide](docs/guides/cli.md#shells-and-commands)).
+- **HedgeDoc template.** Collaborative Markdown notes edited together in real time, in one step:
+  HedgeDoc on Postgres, closed to anonymous notes and sign-ups until you open them.
 - **Actual Budget template.** Personal budgeting with envelope budgets, synced across your
   devices, in one step: Actual's sync server with its data on a volume.
 
