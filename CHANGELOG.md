@@ -22,7 +22,7 @@ How to write an entry:
 - **Stirling-PDF template.** Merge, split, convert, sign and edit PDF files in the browser, in
   one step, with sign-in on and the first admin's password generated.
 - **BookStack template.** Documentation organised as shelves, books and pages, in one step:
-  BookStack on MariaDB 11.8.
+  BookStack on MariaDB 11.8, with its first admin's password generated.
 
 ### Changed
 
