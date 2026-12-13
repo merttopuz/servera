@@ -33,6 +33,8 @@ How to write an entry:
   sessions as `servera ssh` and `servera connect`, with the same rules. Any member can open a shell
   in an app; a database's shell and client need a project admin, and the tab is not shown to others
   there. Every session is written to the audit log ([CLI guide](docs/guides/cli.md#shells-and-commands)).
+- **HedgeDoc template.** Collaborative Markdown notes edited together in real time, in one step:
+  HedgeDoc on Postgres, closed to anonymous notes and sign-ups until you open them.
 
 ### Changed
 

@@ -1,0 +1,48 @@
+# HedgeDoc with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it
+# too. It starts closed: no anonymous notes and no sign-up page. Make your account from a shell in
+# the service (`servera ssh -s HedgeDoc`, then `./bin/manage_users --add you@example.com`, which
+# asks for the password), and add others the same way, or turn on CMD_ALLOW_EMAIL_REGISTER.
+x-servera:
+  name: HedgeDoc
+  description: Collaborative Markdown notes, edited together in real time, on Postgres.
+  category: Productivity
+  website: https://hedgedoc.org
+  license: AGPL-3.0
+  icon: { color: "#b51f08" }
+
+services:
+  hedgedoc:
+    image: quay.io/hedgedoc/hedgedoc:1.12.3
+    x-servera: { name: HedgeDoc }
+    ports: ["3000:3000"]
+    environment:
+      CMD_DB_URL: postgres://hedgedoc:${POSTGRES_PASSWORD}@postgres:5432/hedgedoc
+      CMD_DOMAIN: ${SERVERA_PUBLIC_DOMAIN:-localhost}
+      CMD_PROTOCOL_USESSL: "true"
+      CMD_URL_ADDPORT: "false"
+      # Without a fixed secret every restart would sign everyone out.
+      CMD_SESSION_SECRET: ${CMD_SESSION_SECRET}
+      CMD_ALLOW_ANONYMOUS: "false"
+      CMD_ALLOW_ANONYMOUS_EDITS: "false"
+      CMD_EMAIL: "true"
+      CMD_ALLOW_EMAIL_REGISTER: ${CMD_ALLOW_EMAIL_REGISTER:-false}
+      # /status and /metrics would be public on the domain.
+      CMD_ENABLE_STATS_API: "false"
+      CMD_IMAGE_UPLOAD_TYPE: filesystem
+    volumes:
+      - uploads:/hedgedoc/public/uploads
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: hedgedoc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: hedgedoc
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  uploads:
+  postgres:
