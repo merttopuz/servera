@@ -11,6 +11,7 @@ import { pendingChanges } from '@/lib/pending'
 import { useDeploy } from '@/lib/queries'
 import { serviceKindLabel } from '@/lib/serviceKind'
 import type { CanvasService, Environment } from '@/lib/types'
+import { useIsProjectAdmin } from '@/lib/workspace'
 import { DatabaseTab } from '../database/DatabaseTab'
 import { BackupsTab } from './BackupsTab'
 import { BucketTab } from './BucketTab'
@@ -34,7 +35,7 @@ export interface ServicePanelContext {
 }
 
 /** The sections a service shows, in order: the first one always answers "is it OK?". */
-function sectionsFor(kind: string, standby = false): Array<{ id: ServiceTab; label: string }> {
+function sectionsFor(kind: string, standby = false, projectAdmin = false): Array<{ id: ServiceTab; label: string }> {
   if (kind === 'bucket') {
     return [
       { id: 'overview', label: 'Overview' },
@@ -48,7 +49,8 @@ function sectionsFor(kind: string, standby = false): Array<{ id: ServiceTab; lab
       // A standby's backups are its database's (ADR 0032).
       ...(standby ? [] : [{ id: 'backups' as ServiceTab, label: 'Backups' }]),
       { id: 'logs', label: 'Logs' },
-      { id: 'terminal', label: 'Terminal' },
+      // A shell in a database is a superuser's, so the server opens it for project admins only.
+      ...(projectAdmin ? [{ id: 'terminal' as ServiceTab, label: 'Terminal' }] : []),
       { id: 'variables', label: 'Variables' },
       { id: 'settings', label: 'Settings' },
     ]
@@ -99,7 +101,8 @@ export function ServicePanel({
   const changes = pendingChanges(node)
   const pending = edited || changes.any
   const deploy = useDeploy(projectId, environment.id)
-  const tabs = sectionsFor(service.kind, !!service.standbyOf)
+  const projectAdmin = useIsProjectAdmin(projectId)
+  const tabs = sectionsFor(service.kind, !!service.standbyOf, projectAdmin)
   const wanted = aliases[tab] ?? tab
   const activeTab = tabs.some((t) => t.id === wanted) ? wanted : tabs[0].id
   const ctx: ServicePanelContext = {

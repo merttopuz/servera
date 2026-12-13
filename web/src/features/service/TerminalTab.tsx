@@ -1,5 +1,5 @@
 import { RefreshCw } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
+import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Spinner } from '@/components/ui/Spinner'
@@ -23,6 +23,8 @@ export function TerminalTab({ ctx }: { ctx: ServicePanelContext }) {
   const [session, setSession] = useState(0)
   const [state, setState] = useState<TerminalState>({ kind: 'connecting' })
   const count = Math.max(replicas?.length ?? 0, 1)
+  // A replica that went away when the service scaled down: back to the first one.
+  const shown = replica < count ? replica : 0
 
   if (!deployment || deployment.status !== 'active') {
     return (
@@ -56,7 +58,7 @@ export function TerminalTab({ ctx }: { ctx: ServicePanelContext }) {
         {count > 1 && (
           <Segmented
             label="Replica"
-            value={String(replica)}
+            value={String(shown)}
             options={Array.from({ length: count }, (_, i) => [String(i), `Replica ${i + 1}`] as const)}
             onChange={(r) => {
               setReplica(Number(r))
@@ -75,25 +77,54 @@ export function TerminalTab({ ctx }: { ctx: ServicePanelContext }) {
         </Button>
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-[14px] bg-bg-subtle p-3 shadow-[inset_0_0_0_1px_var(--border)]">
-        <Suspense
-          fallback={
-            <div className="flex h-full items-center justify-center">
-              <Spinner />
-            </div>
-          }
-        >
-          <TerminalView
-            key={`${mode}-${replica}-${session}-${deployment.id}`}
-            serviceId={service.id}
-            environmentId={ctx.environment.id}
-            mode={mode}
-            replica={replica}
-            onState={setState}
-          />
-        </Suspense>
+        <ChunkBoundary>
+          <Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center">
+                <Spinner />
+              </div>
+            }
+          >
+            <TerminalView
+              key={`${mode}-${shown}-${session}-${deployment.id}`}
+              serviceId={service.id}
+              environmentId={ctx.environment.id}
+              mode={mode}
+              replica={shown}
+              onState={setState}
+            />
+          </Suspense>
+        </ChunkBoundary>
       </div>
     </div>
   )
+}
+
+/**
+ * The terminal is a separate file loaded when the tab opens; if that fails (offline, or the
+ * dashboard was upgraded since the page loaded), say so instead of leaving the tab blank.
+ */
+class ChunkBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="flex h-full items-center justify-center">
+        <EmptyState
+          title="The terminal could not load"
+          description="Check your connection, or reload the page if Servera was upgraded since you opened it."
+          action={
+            <Button size="sm" variant="secondary" onClick={() => window.location.reload()}>
+              Reload Page
+            </Button>
+          }
+        />
+      </div>
+    )
+  }
 }
 
 function Segmented<T extends string>({

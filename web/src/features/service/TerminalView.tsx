@@ -2,6 +2,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { terminalTheme } from './terminalTheme'
 import { execURL, fromBase64, toBase64, type ExecMessage, type TerminalMode } from './terminalProtocol'
 
 export type { TerminalMode } from './terminalProtocol'
@@ -16,18 +17,8 @@ export type TerminalState =
 function themeFromPage(): ITheme {
   const css = getComputedStyle(document.documentElement)
   const v = (name: string) => css.getPropertyValue(name).trim()
-  const dark = document.documentElement.dataset.theme !== 'light'
-  return {
-    background: v('--bg-subtle'),
-    foreground: v('--fg'),
-    cursor: v('--fg'),
-    cursorAccent: v('--bg-subtle'),
-    selectionBackground: dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)',
-    red: v('--danger'),
-    green: v('--success'),
-    yellow: v('--warning'),
-    brightBlack: v('--fg-subtle'),
-  }
+  const tokens = { bg: v('--bg-subtle'), fg: v('--fg'), fgMuted: v('--fg-muted'), danger: v('--danger'), success: v('--success'), warning: v('--warning') }
+  return terminalTheme(tokens, document.documentElement.dataset.theme !== 'light')
 }
 
 /**
@@ -63,6 +54,8 @@ export default function TerminalView({
       lineHeight: 1.2,
       scrollback: 5000,
       theme: themeFromPage(),
+      // A program that picks its own colours (a prompt, ls, htop) stays readable on either background.
+      minimumContrastRatio: 4.5,
     })
     const fit = new FitAddon()
     term.loadAddon(fit)

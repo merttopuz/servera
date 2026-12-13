@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { api } from './api'
 import { meQuery } from './queries'
+import { useProject } from './queries'
 import type { UUID, Workspace } from './types'
 
 /**
@@ -44,6 +45,17 @@ export function useWorkspace(): { current?: Workspace; workspaces: Workspace[] }
   const id = useSyncExternalStore(subscribe, read, () => null)
   const workspaces = me.data?.workspaces ?? []
   return { current: workspaces.find((w) => w.id === id) ?? workspaces[0], workspaces }
+}
+
+/**
+ * Whether the user administers the project: its workspace's owners and admins, the role the
+ * server checks for a project admin's actions. False until the project has loaded.
+ */
+export function useIsProjectAdmin(projectId: UUID): boolean {
+  const project = useProject(projectId)
+  const { workspaces } = useWorkspace()
+  const role = workspaces.find((w) => w.id === project.data?.project.workspaceId)?.role
+  return role === 'owner' || role === 'admin'
 }
 
 /** The repositories of the GitHub accounts the current workspace may use (ADR 0042). */

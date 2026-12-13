@@ -5,7 +5,7 @@ import { modKey } from '@/lib/platform'
 const shortcuts: Array<{ keys: string[]; label: string }> = [
   { keys: [modKey, 'K'], label: 'Add an app, database or bucket, or go to a service' },
   { keys: ['Esc'], label: 'Close the inspector or a dialog' },
-  { keys: ['1–5'], label: 'Switch sections in the inspector' },
+  { keys: ['1-7'], label: 'Switch sections in the inspector' },
   { keys: ['?'], label: 'Show keyboard shortcuts' },
 ]
 
