@@ -1,0 +1,107 @@
+# Baserow with its Postgres and Redis. A Servera template (templates/README.md); `docker compose up`
+# runs it too. The all-in-one image skips its embedded Postgres and Redis when DATABASE_HOST and
+# REDIS_HOST are set. Baserow's first account becomes its instance admin, so the Admin setup service
+# creates it as soon as Baserow answers, as BASEROW_ADMIN_EMAIL with the generated
+# BASEROW_ADMIN_PASSWORD, and turns off sign-up; people join by workspace invitation.
+x-servera:
+  name: Baserow
+  description: A no-code database and Airtable alternative, with an app builder and automations, on Postgres and Redis.
+  category: Productivity
+  website: https://baserow.io
+  license: MIT
+  icon: { color: "#5190ef" }
+
+services:
+  baserow:
+    image: baserow/baserow:3.0.1
+    x-servera: { name: Baserow }
+    ports: ["80:80"]
+    environment:
+      BASEROW_PUBLIC_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      # Kept here rather than in the data volume, where the image would generate them, so a new
+      # volume or a restored database still reads its sessions and encrypted secrets.
+      SECRET_KEY: ${SECRET_KEY}
+      BASEROW_JWT_SIGNING_KEY: ${BASEROW_JWT_SIGNING_KEY}
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: baserow
+      DATABASE_USER: baserow
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Its built-in templates would add thousands of rows to the database at every upgrade.
+      BASEROW_TRIGGER_SYNC_TEMPLATES_AFTER_MIGRATION: "false"
+    volumes:
+      - data:/baserow/data
+    depends_on: [postgres, redis]
+
+  # Runs once and exits: waits until Baserow answers, then, while it still has no account, signs up
+  # its first one (which Baserow makes the instance admin) and turns off sign-up. Once an account
+  # exists it changes nothing, so the password is set once: change it in Baserow afterwards, not
+  # here. It runs Baserow's own image for its Python; it has no port and keeps no files.
+  admin:
+    image: baserow/baserow:3.0.1
+    x-servera: { name: Admin setup }
+    restart: "no"
+    environment:
+      BASEROW_HOST: ${SERVERA_PUBLIC_DOMAIN:-localhost}
+      BASEROW_ADMIN_EMAIL: ${BASEROW_ADMIN_EMAIL:-admin@example.com}
+      BASEROW_ADMIN_PASSWORD: ${BASEROW_ADMIN_PASSWORD}
+    entrypoint:
+      - python3
+      - -c
+      - |
+        import json, os, sys, time, urllib.error, urllib.request
+        api = "http://baserow/api"
+        # Baserow only answers for its own host names.
+        host = {"Host": os.environ["BASEROW_HOST"], "Content-Type": "application/json"}
+        def call(path, body=None, method=None, token=None):
+            headers = dict(host)
+            if token:
+                headers["Authorization"] = "JWT " + token
+            data = None if body is None else json.dumps(body).encode()
+            req = urllib.request.Request(api + path, data, headers, method=method)
+            return json.load(urllib.request.urlopen(req, timeout=30))
+        for _ in range(180):
+            try:
+                settings = call("/settings/")
+                break
+            except Exception:
+                time.sleep(5)
+        else:
+            sys.exit("Baserow did not answer within 15 minutes")
+        if not settings.get("show_admin_signup_page"):
+            print("Baserow has an account already: nothing to change.")
+            sys.exit(0)
+        user = call("/user/", {
+            "name": "Admin",
+            "email": os.environ["BASEROW_ADMIN_EMAIL"],
+            "password": os.environ["BASEROW_ADMIN_PASSWORD"],
+            "authenticate": True,
+        })
+        if not user["user"].get("is_staff"):
+            sys.exit("Someone else signed up first: their account is the instance admin.")
+        call("/settings/update/", {"allow_new_signups": False}, "PATCH", user["access_token"])
+        print(os.environ["BASEROW_ADMIN_EMAIL"] + " is the instance admin; sign-up is off.")
+    depends_on: [baserow]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: baserow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: baserow
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  redis:
+    image: valkey/valkey:9
+    x-servera: { name: Redis }
+    # Baserow takes the password as its own variable, not in a URL, so the file names it.
+    command: valkey-server --requirepass ${REDIS_PASSWORD}
+
+volumes:
+  data:
+  postgres:
