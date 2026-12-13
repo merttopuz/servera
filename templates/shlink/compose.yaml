@@ -1,0 +1,44 @@
+# Shlink with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it
+# too. Shlink is an API with no accounts: manage links from its web client at app.getshlink.org
+# (it runs in your browser) by adding this service's URL and INITIAL_API_KEY (the app's variables).
+# Shlink saves that key on its first start only: changing the variable later does not change it.
+# Short links use this service's domain. Set GEOLITE_LICENSE_KEY to see where visits come from.
+x-servera:
+  name: Shlink
+  description: A URL shortener with visit stats, custom slugs and a REST API, on Postgres.
+  category: Marketing
+  website: https://shlink.io
+  license: MIT
+  icon: { color: "#4696e5" }
+
+services:
+  shlink:
+    image: shlinkio/shlink:5
+    x-servera: { name: Shlink }
+    ports: ["8080:8080"]
+    environment:
+      DEFAULT_DOMAIN: ${SERVERA_PUBLIC_DOMAIN:-localhost}
+      IS_HTTPS_ENABLED: "true"
+      DB_DRIVER: postgres
+      DB_HOST: postgres
+      DB_NAME: shlink
+      DB_USER: shlink
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      INITIAL_API_KEY: ${INITIAL_API_KEY}
+      # Where the domain's root goes; Shlink answers it with a 404 otherwise.
+      DEFAULT_BASE_URL_REDIRECT: ${SHLINK_HOME_URL:-https://app.getshlink.org}
+      TRUSTED_PROXIES: "1"
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: shlink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: shlink
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:

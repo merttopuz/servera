@@ -13,6 +13,11 @@ How to write an entry:
 
 ## Unreleased
 
+### Added
+
+- **Shlink template.** A URL shortener with visit stats and a REST API, in one step: Shlink on
+  Postgres, managed from its web client with a generated API key.
+
 ## v0.1.0-rc.13 (2026-12-12)
 
 ### Added
