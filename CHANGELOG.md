@@ -21,6 +21,8 @@ How to write an entry:
   devices, in one step: Actual's sync server with its data on a volume.
 - **Stirling-PDF template.** Merge, split, convert, sign and edit PDF files in the browser, in
   one step, with sign-in on and the first admin's password generated.
+- **Mealie template.** A recipe manager and meal planner with shopping lists, in one step: Mealie
+  on Postgres, with sign-up off and the first admin's password generated.
 
 ### Changed
 
