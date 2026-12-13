@@ -27,3 +27,16 @@ func TestNormalizeRepoURLPlainHTTP(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateStaticBuilder(t *testing.T) {
+	for dir, ok := range map[string]bool{
+		"": true, "public": true, "docs/site": true, "./dist": true, "site.v2/out_1": true, "çıktı": true,
+		"../etc": false, "site/../../x": false, "..": false, "/srv": false,
+		"site\nroot * /": false, "a b": false, "{env.HOME}": false, "site}": false, "x#y": false, `x"y`: false, "x\ty": false,
+	} {
+		c := ServiceConfig{Build: BuildConfig{Builder: BuilderStatic, StaticDir: dir, SPAFallback: true}}
+		if err := c.Validate(); (err == nil) != ok {
+			t.Errorf("staticDir %q: err = %v, want ok %v", dir, err, ok)
+		}
+	}
+}

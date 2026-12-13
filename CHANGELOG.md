@@ -15,8 +15,19 @@ How to write an entry:
 
 ### Added
 
+- **A database service can be deleted without its final backup** when that backup fails (a
+  database that crashes on start, for example), as a project already could: the delete stops,
+  says why, and offers **Delete Without Backup**. Earlier backups are kept.
 - **Shlink template.** A URL shortener with visit stats and a REST API, in one step: Shlink on
   Postgres, managed from its web client with a generated API key.
+- **Firefly III template.** A personal finance manager for budgets, bills and recurring
+  transactions, in one step: Firefly III on Postgres, with a small cron service for its daily jobs.
+- **Static as a builder.** Settings → Build → **Static** serves a folder of HTML, CSS and JS as it
+  is, with Caddy and no build step, even in a repository Railpack would build as another language.
+  Pick the folder (left empty, `public` if there is one, otherwise the root directory), and turn on
+  **Single-page app** to answer unknown paths with `index.html`
+  (`builder: "static"`, `staticDir`, `spaFallback` in `servera.ts`)
+  ([builds](docs/guides/builds.md#static-sites)).
 - **A terminal in the dashboard.** A service's Terminal tab opens a shell in its running container,
   and a database's also opens its client (`psql`, `mysql`, `valkey-cli`, `mongosh`): the same
   sessions as `servera ssh` and `servera connect`, with the same rules. Any member can open a shell
@@ -25,6 +36,9 @@ How to write an entry:
 
 ### Fixed
 
+- **A delete asks for the name again after Cancel.** Cancel kept the name typed into the
+  dialog, so the delete opened again was already confirmed. Escape and a click outside cleared
+  it already.
 - **Images that start s6-overlay from their command now start.** An image whose entrypoint
   script hands over to `/init` (serversideup's PHP images, Firefly III) ran under Docker's init and
   stopped right after starting; it now runs as its own init, as Paperless-ngx's already did.
@@ -33,6 +47,11 @@ How to write an entry:
   database could be told "no such host" for its name (`cache.railway.internal`) for several
   seconds after it was created, and some resolvers keep that answer. The name now resolves on
   every server of the environment before the service's first container starts.
+### Fixed
+
+- **Deleting a MySQL or MariaDB database while it is restored to a point in time ends the
+  restore at once.** The restore waited 10 minutes for the deleted database to start before it
+  gave up.
 
 ## v0.1.0-rc.13 (2026-12-12)
 

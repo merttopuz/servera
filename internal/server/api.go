@@ -49,7 +49,7 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 }
 
 // finalBackupFailed is the error of a delete that stopped because a database's final backup
-// failed. Nothing was deleted; the delete of a project can be sent again with skipFinalBackup.
+// failed. Nothing was deleted; the delete can be sent again with skipFinalBackup.
 func finalBackupFailed(err error) apiError {
 	return apiError{Error: "final backup failed, nothing was deleted: " + err.Error(), Code: codeFinalBackupFailed}
 }
@@ -1265,6 +1265,9 @@ func (s *Server) updateService(w http.ResponseWriter, r *http.Request) {
 type deleteServiceRequest struct {
 	serviceParams
 	ConfirmName string `json:"confirmName" description:"The service's name, typed to confirm."`
+	// SkipFinalBackup deletes even when the database cannot be backed up first, as for a project.
+	// Only sent after the person saw why the backup failed.
+	SkipFinalBackup bool `json:"skipFinalBackup,omitempty" description:"Delete even when the database's final backup fails (409 final_backup_failed)."`
 }
 
 // ForceRequestBody tells the API document's reflector that this DELETE has a body (ADR 0046).
@@ -1282,6 +1285,7 @@ func (s *Server) deleteService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "type the service name to confirm deletion")
 		return
 	}
+	audit := map[string]string{"name": sv.Name}
 	if engineOf(sv.Template) != "" && sv.StandbyOf == nil { // a standby is a copy: no final backup
 		envs, _ := s.store.ListEnvironments(r.Context(), sv.ProjectID)
 		for _, e := range envs {
@@ -1289,8 +1293,11 @@ func (s *Server) deleteService(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if _, err := s.runBackup(r.Context(), sv.ID, e.ID, "pre-delete"); err != nil {
-				writeJSON(w, http.StatusConflict, finalBackupFailed(err))
-				return
+				if !in.SkipFinalBackup {
+					writeJSON(w, http.StatusConflict, finalBackupFailed(err))
+					return
+				}
+				audit["skippedFinalBackup"] = err.Error() // the other environments are still backed up
 			}
 		}
 	}
@@ -1316,7 +1323,7 @@ func (s *Server) deleteService(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.audit(r, &sv.ProjectID, "service.delete", "service", &sv.ID, map[string]string{"name": sv.Name})
+	s.audit(r, &sv.ProjectID, "service.delete", "service", &sv.ID, audit)
 	if sv.Kind == "bucket" {
 		go s.reconcileBuckets(context.Background()) // revoke the keys now; data goes after 48 hours
 	}

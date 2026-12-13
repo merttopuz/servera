@@ -1,0 +1,60 @@
+# Firefly III with its Postgres, and a small cron service that runs its daily jobs. A Servera
+# template (templates/README.md); `docker compose up` runs it too. The first account registered
+# becomes the owner and registration closes after it: register right after deploying.
+# APP_KEY and STATIC_CRON_TOKEN must be exactly 32 characters, which generated secrets are.
+x-servera:
+  name: Firefly III
+  description: A personal finance manager for budgets, accounts, bills and recurring transactions, on Postgres.
+  category: Finance
+  website: https://www.firefly-iii.org
+  license: AGPL-3.0-or-later
+  icon: { color: "#cd5029" }
+
+services:
+  firefly-iii:
+    image: fireflyiii/core:version-6
+    x-servera: { name: Firefly III }
+    ports: ["8080:8080"]
+    environment:
+      APP_KEY: ${FIREFLY_APP_KEY}
+      APP_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      TRUSTED_PROXIES: "**"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: firefly
+      DB_USERNAME: firefly
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      STATIC_CRON_TOKEN: ${STATIC_CRON_TOKEN}
+      TZ: ${TIMEZONE:-UTC}
+      MAIL_MAILER: log
+    volumes:
+      - uploads:/var/www/html/storage/upload
+    depends_on: [postgres]
+
+  # Calls Firefly III's cron URL once a day: recurring transactions, auto-budgets, bill reminders
+  # and exchange rates. It has no port; it reaches Firefly III on the private network.
+  cron:
+    image: alpine:3
+    x-servera: { name: Cron }
+    environment:
+      STATIC_CRON_TOKEN: ${STATIC_CRON_TOKEN}
+    command:
+      - sh
+      - -c
+      - echo "0 3 * * * wget -qO- http://firefly-iii:8080/api/v1/cron/$$STATIC_CRON_TOKEN" | crontab - && exec crond -f -l 8
+    depends_on: [firefly-iii]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: firefly
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: firefly
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  uploads:
+  postgres:

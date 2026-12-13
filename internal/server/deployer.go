@@ -370,6 +370,12 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 			sourceType = "reuse"
 		}
 	}
+	// An agent from before the static builder would build the service as a Railpack app and
+	// serve whatever it detects, not the chosen folder (ADR 0048).
+	if sourceType != "reuse" && cfg.Build.Builder == model.BuilderStatic && !d.srv.hub.hasFeature(nodeID, protocol.FeatureStaticBuild) {
+		d.fail(dep, errors.New("this server's agent is older than the static builder: upgrade Servera on it (Settings → Updates → Upgrade Servers), then deploy again"))
+		return
+	}
 	switch sourceType {
 	case "reuse":
 		// The image is on this node; nothing to build.
@@ -379,6 +385,7 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 			DeploymentID: dep.ID.String(), ArchiveID: dep.Source.Upload, ArchiveSHA256: dep.Source.UploadSHA256,
 			Builder: cfg.Build.Builder, DockerfilePath: cfg.Build.DockerfilePath,
 			BuildCommand: cfg.Build.BuildCommand, StartCommand: cfg.Deploy.StartCommand, Env: env, Image: image,
+			StaticDir: cfg.Build.StaticDir, SPAFallback: cfg.Build.SPAFallback,
 			CacheID: dep.ServiceID.String(),
 		}
 		var res protocol.BuildResult
@@ -417,6 +424,7 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 			DeploymentID: dep.ID.String(), RepoURL: repoURL, Branch: cfg.Source.Branch, Commit: dep.Source.Commit,
 			RootDir: cfg.Source.RootDir, Builder: cfg.Build.Builder, DockerfilePath: cfg.Build.DockerfilePath,
 			BuildCommand: cfg.Build.BuildCommand, StartCommand: cfg.Deploy.StartCommand, Env: env, Image: image,
+			StaticDir: cfg.Build.StaticDir, SPAFallback: cfg.Build.SPAFallback,
 			GitToken: cred.token, GitUser: cred.user,
 			CacheID: dep.ServiceID.String(),
 		}

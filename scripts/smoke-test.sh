@@ -10,7 +10,8 @@
 #   4. lets two services crash, deletes one and the other's project, and checks neither still
 #      counts on its server (a deployment left crashed kept the server from being removed)
 #   5. pauses Postgres so its final backup fails, and checks that deleting it, or the project,
-#      stops with the code final_backup_failed and deletes nothing
+#      stops with the code final_backup_failed and deletes nothing; then that deleting it with
+#      skipFinalBackup removes it
 #
 # Usage: SERVERA_URL=http://servera.localhost SERVERA_EMAIL=... SERVERA_PASSWORD=... scripts/smoke-test.sh
 set -euo pipefail
@@ -68,6 +69,7 @@ on_agents() {
 }
 step() { printf '\n\033[1;36m▸ %s\033[0m\n' "$*"; }
 ok() { printf '\033[32m✔ %s\033[0m\n' "$*"; }
+fail() { printf '\033[31m✖ %s\033[0m\n' "$*"; exit 1; }
 
 wait_deploy() { # service env → waits until the newest deployment is final
   local sid=$1 env=$2 status
@@ -187,5 +189,11 @@ done
 svc_docker "$DB" unpause >/dev/null
 [ "$(psql 'select v from smoke')" = "kept" ] || { echo "Postgres lost its row"; exit 1; }
 ok "nothing was deleted"
+svc_docker "$DB" pause >/dev/null
+out=$(delete "/services/$DB" '{"confirmName":"Postgres","skipFinalBackup":true}')
+svc_docker "$DB" unpause >/dev/null 2>&1 || true # its container goes with it
+[ "${out##*$'\n'}" = 204 ] || fail "DELETE /services/$DB with skipFinalBackup answered ${out//$'\n'/ }"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$URL/api/v1/services/$DB")" = 404 ] || fail "Postgres is still there"
+ok "deleting it with skipFinalBackup removes it"
 
 printf '\n\033[1;32mSmoke test passed.\033[0m Project %s was left running for inspection.\n' "$PID"

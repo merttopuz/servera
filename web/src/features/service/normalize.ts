@@ -24,6 +24,8 @@ export function normalize(c: ServiceConfig): ServiceConfig {
       builder: isRepo ? c.build.builder || undefined : undefined,
       dockerfilePath: isRepo ? str(c.build.dockerfilePath) : undefined,
       buildCommand: isRepo ? str(c.build.buildCommand) : undefined,
+      staticDir: isRepo && c.build.builder === 'static' ? str(c.build.staticDir) : undefined,
+      spaFallback: isRepo && c.build.builder === 'static' && c.build.spaFallback ? true : undefined,
     },
     deploy: {
       ...c.deploy,

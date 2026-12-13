@@ -37,14 +37,12 @@ export function ConfirmDialog({
 }) {
   const [typed, setTyped] = useState('')
   const ok = !confirmText || typed === confirmText
+  function change(o: boolean) {
+    if (!o) setTyped('') // Cancel too: a dialog opened again asks for the name again
+    onOpenChange(o)
+  }
   return (
-    <RD.Root
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) setTyped('')
-        onOpenChange(o)
-      }}
-    >
+    <RD.Root open={open} onOpenChange={change}>
       <RD.Portal>
         <RD.Overlay className="fixed inset-0 z-50 bg-overlay backdrop-blur-[6px] animate-fade-in" />
         <RD.Content
@@ -89,7 +87,7 @@ export function ConfirmDialog({
               </label>
             )}
             <div className="mt-6 grid grid-cols-2 gap-3">
-              <Button className="h-10" onClick={() => onOpenChange(false)}>
+              <Button className="h-10" onClick={() => change(false)}>
                 Cancel
               </Button>
               <Button type="submit" className="h-10" variant={danger ? 'danger' : 'primary'} disabled={!ok} loading={loading}>

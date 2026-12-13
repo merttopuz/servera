@@ -127,7 +127,8 @@ See [ADR 0007](../adr/0007-data-durability.md). Today:
 - Manual backups, one-click restore with a **checksum check** and an automatic **safety backup**
   taken before every restore.
 - Deleting a database service or a project takes a **final backup first**; if it fails, nothing
-  is deleted. Services and volumes are soft-deleted.
+  is deleted, and the dashboard says why and offers to delete without that backup. Services and
+  volumes are soft-deleted.
 - Backups are written to a temporary file, fsynced and linked into place; an existing backup
   is never overwritten.
 Next: continuous WAL archiving + point-in-time recovery, off-site copies (S3/SFTP), replicas

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { DeleteServiceDialog } from '@/components/DeleteServiceDialog'
 import { ServiceIcon } from '@/components/ServiceIcon'
 import { GitProviderMark } from '@/components/GitProviderMark'
 import { Button } from '@/components/ui/Button'
@@ -862,6 +863,7 @@ const BUILDERS: Array<{ value: Builder | ''; label: string; description: string 
   { value: '', label: 'Automatic', description: 'The Dockerfile if the repository has one, otherwise Railpack.' },
   { value: 'railpack', label: 'Railpack', description: 'Detects the language and builds without a Dockerfile.' },
   { value: 'dockerfile', label: 'Dockerfile', description: 'Builds the Dockerfile with BuildKit.' },
+  { value: 'static', label: 'Static', description: 'Serves a folder of HTML, CSS and JS as it is, with no build step.' },
 ]
 
 function BuildSettings({ draft }: { draft: Draft }) {
@@ -871,7 +873,19 @@ function BuildSettings({ draft }: { draft: Draft }) {
       <Setting title="Builder" keywords="railpack dockerfile buildkit nixpacks">
         <ChoiceList label="Builder" value={(c.build.builder ?? '') as Builder | ''} onChange={(v) => set('build', { builder: v })} options={BUILDERS} />
       </Setting>
-      {c.build.builder === 'dockerfile' ? (
+      {c.build.builder === 'static' ? (
+        <>
+          <Setting title="Directory to serve" description="Relative to the root directory." keywords="static public dist root folder">
+            <Input aria-label="Directory to serve" spellCheck={false} placeholder="public" className="font-mono" value={c.build.staticDir ?? ''} onChange={(e) => set('build', { staticDir: e.target.value })} />
+          </Setting>
+          <Setting
+            title="Single-page app"
+            description="Paths with no file get index.html, so client-side routes load on refresh."
+            keywords="spa fallback index.html router"
+            action={<Switch label="Single-page app" checked={!!c.build.spaFallback} onChange={(on) => set('build', { spaFallback: on })} />}
+          />
+        </>
+      ) : c.build.builder === 'dockerfile' ? (
         <Setting title="Dockerfile path" description="Relative to the root directory." keywords="dockerfile">
           <Input aria-label="Dockerfile path" spellCheck={false} placeholder="Dockerfile" className="font-mono" value={c.build.dockerfilePath ?? ''} onChange={(e) => set('build', { dockerfilePath: e.target.value })} />
         </Setting>
@@ -1288,17 +1302,6 @@ function DangerSettings({ ctx, onDeleted }: { ctx: ServicePanelContext; onDelete
   const { service } = ctx.node
   const isDatabase = service.kind === 'database'
   const [open, setOpen] = useState(false)
-  const qc = useQueryClient()
-  const del = useMutation({
-    mutationFn: () => api.deleteService(service.id, service.name),
-    onSuccess: () => {
-      setOpen(false)
-      toast.success(`${service.name} deleted`)
-      onDeleted()
-      void qc.invalidateQueries({ queryKey: ['canvas', ctx.projectId] })
-      void qc.invalidateQueries({ queryKey: keys.projects })
-    },
-  })
   return (
     <Setting
       title="Delete service"
@@ -1314,17 +1317,7 @@ function DangerSettings({ ctx, onDeleted }: { ctx: ServicePanelContext; onDelete
         </Button>
       }
     >
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={`Delete ${service.name}?`}
-        description={isDatabase ? 'A final backup is taken first. Large databases take a while.' : 'Running deployments stop in every environment.'}
-        confirmLabel="Delete Service"
-        confirmText={service.name}
-        danger
-        loading={del.isPending}
-        onConfirm={() => del.mutate()}
-      />
+      <DeleteServiceDialog service={service} projectId={ctx.projectId} open={open} onOpenChange={setOpen} onDeleted={onDeleted} />
     </Setting>
   )
 }

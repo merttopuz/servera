@@ -616,11 +616,18 @@
             "enum": [
               "railpack",
               "dockerfile",
+              "static",
               ""
             ],
             "type": "string"
           },
           "dockerfilePath": {
+            "type": "string"
+          },
+          "spaFallback": {
+            "type": "boolean"
+          },
+          "staticDir": {
             "type": "string"
           }
         },
@@ -678,6 +685,10 @@
           "confirmName": {
             "description": "The service's name, typed to confirm.",
             "type": "string"
+          },
+          "skipFinalBackup": {
+            "description": "Delete even when the database's final backup fails (409 final_backup_failed).",
+            "type": "boolean"
           }
         },
         "required": [

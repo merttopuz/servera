@@ -575,7 +575,7 @@ function LogStatus({ text, count, took }: { text: string; count: number; took?: 
   )
 }
 
-const builderName: Record<string, string> = { railpack: 'Railpack', dockerfile: 'Dockerfile', '': 'Automatic' }
+const builderName: Record<string, string> = { railpack: 'Railpack', dockerfile: 'Dockerfile', static: 'Static', '': 'Automatic' }
 const restartName: Record<string, string> = { 'on-failure': 'On failure', always: 'Always', never: 'Never', '': 'On failure' }
 
 function DeploymentDetails({ d, service, onLogs }: { d: Deployment; service: Pick<Service, 'template' | 'icon' | 'kind'>; onLogs: () => void }) {
@@ -624,6 +624,7 @@ function DeploymentDetails({ d, service, onLogs }: { d: Deployment; service: Pic
   const build: Array<[string, ReactNode]> = [
     ['Builder', builderName[c.build.builder ?? ''] ?? c.build.builder],
     ...(c.build.dockerfilePath ? [['Dockerfile', <Mono key="df">{c.build.dockerfilePath}</Mono>] as [string, ReactNode]] : []),
+    ...(c.build.builder === 'static' ? [['Serves', c.build.staticDir ? <Mono key="sd">{c.build.staticDir}</Mono> : 'public, or the root directory'] as [string, ReactNode]] : []),
     ...(c.build.buildCommand ? [['Build command', <Mono key="bc">{c.build.buildCommand}</Mono>] as [string, ReactNode]] : []),
     ...(c.source.rootDir ? [['Root directory', <Mono key="rd">{c.source.rootDir}</Mono>] as [string, ReactNode]] : []),
     ...(c.source.watchPaths?.length

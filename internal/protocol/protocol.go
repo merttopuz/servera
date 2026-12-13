@@ -626,7 +626,9 @@ type BuildRequest struct {
 	DockerfilePath string            `json:"dockerfilePath,omitempty"`
 	BuildCommand   string            `json:"buildCommand,omitempty"`
 	StartCommand   string            `json:"startCommand,omitempty"`
-	Env            map[string]string `json:"env"` // available to the build as variables/secrets
+	StaticDir      string            `json:"staticDir,omitempty"`   // static builder: the directory to serve
+	SPAFallback    bool              `json:"spaFallback,omitempty"` // static builder: unknown paths get index.html
+	Env            map[string]string `json:"env"`                   // available to the build as variables/secrets
 	Image          string            `json:"image"`
 	GitToken       string            `json:"gitToken,omitempty"`
 	// GitUser is the username beside GitToken: x-access-token (GitHub, and the default), oauth2
@@ -986,6 +988,10 @@ const FeatureVolumeGC = "volume-gc"
 
 // FeatureTakeover: the agent votes on database registers and guards their primaries (ADR 0033).
 const FeatureTakeover = "takeover"
+
+// FeatureStaticBuild: the agent knows the static builder and its settings (ADR 0048). An older
+// agent would build such a service with plain Railpack and ignore the folder to serve.
+const FeatureStaticBuild = "static-build"
 
 // VolumeBackupRequest archives an app's volume into the node's backup directory (ADR 0035).
 type VolumeBackupRequest struct {
