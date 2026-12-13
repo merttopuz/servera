@@ -33,6 +33,9 @@ services:
       # It checks Postgres for about 10 seconds by default, then stops the whole container; a
       # managed database that is still starting takes longer. Two seconds an attempt: 5 minutes.
       BASEROW_POSTGRES_STARTUP_CHECK_ATTEMPTS: "150"
+      # Servera gives a service PORT (80 here), and the image's web frontend would listen on it,
+      # where the image's own Caddy already is; NITRO_PORT comes first, so it stays on 3000.
+      NITRO_PORT: "3000"
       # Its built-in templates would add thousands of rows to the database at every upgrade.
       BASEROW_TRIGGER_SYNC_TEMPLATES_AFTER_MIGRATION: "false"
       # Read by the admin setup below, not by Baserow.
