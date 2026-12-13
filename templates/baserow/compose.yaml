@@ -30,6 +30,9 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # It checks Postgres for about 10 seconds by default, then stops the whole container; a
+      # managed database that is still starting takes longer. Two seconds an attempt: 5 minutes.
+      BASEROW_POSTGRES_STARTUP_CHECK_ATTEMPTS: "150"
       # Its built-in templates would add thousands of rows to the database at every upgrade.
       BASEROW_TRIGGER_SYNC_TEMPLATES_AFTER_MIGRATION: "false"
     volumes:
