@@ -34,6 +34,9 @@ How to write an entry:
   replaced with a generated password before it first serves.
 - **Joplin Server template.** Sync for the Joplin notes apps, with sharing and multiple users, in
   one step: Joplin Server on Postgres, with sign-up off and the first admin's password generated.
+- **Audiobookshelf template.** Your audiobooks and podcasts, with apps that keep your listening
+  progress in sync, in one step: Audiobookshelf with its libraries on volumes and its root user's
+  password generated.
 - **Matomo template.** Web analytics that keeps the data on your own server, with goals and
   ecommerce reports, and funnels or heatmaps through plugins, in one step: Matomo on MariaDB 11.8,
   installed with its superuser's password generated, so its setup wizard is never open.
@@ -47,6 +50,11 @@ How to write an entry:
 
 ### Fixed
 
+- **A one-shot service that finishes quickly no longer fails its deployment.** A service that
+  runs once and exits (a template's admin setup) took the port its image exposes, and when it
+  finished within its first five seconds, before it counted as running, the deployment was marked
+  failed although the job had succeeded. A clean exit of a service that is not restarted is now a
+  finished job unless something waits for its port.
 - **Turning automatic takeover off, removing a standby or promoting it is no longer refused with
   "a takeover of this database is under way"** when no takeover runs. Servera reads each
   database's takeover state every two seconds; a change that arrived during that read was refused.
