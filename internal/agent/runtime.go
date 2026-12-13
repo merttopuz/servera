@@ -523,10 +523,26 @@ func (r *Runtime) imageIsInit(ctx context.Context, w protocol.Workload) bool {
 		return false // the start command replaces the entrypoint
 	}
 	insp, err := r.docker.ImageInspect(ctx, w.Image)
-	if err != nil || insp.Config == nil || len(insp.Config.Entrypoint) == 0 {
+	if err != nil || insp.Config == nil {
 		return false
 	}
-	return insp.Config.Entrypoint[0] == "/init"
+	return startsInit(w.Command, insp.Config.Entrypoint, insp.Config.Cmd)
+}
+
+// startsInit reports whether a container started from an image with this entrypoint and command,
+// and the service's own start command, runs s6-overlay's /init as PID 1. Either /init is the
+// entrypoint (Paperless-ngx, the linuxserver.io images), or the entrypoint is a script that
+// prepares the container and execs its command, which is exactly ["/init"] (serversideup's PHP
+// images, Firefly III). A start command of the service's own replaces both, so it keeps Docker's
+// init.
+func startsInit(command, entrypoint, cmd []string) bool {
+	if len(command) > 0 {
+		return false
+	}
+	if len(entrypoint) > 0 && entrypoint[0] == "/init" {
+		return true
+	}
+	return len(cmd) == 1 && cmd[0] == "/init"
 }
 
 // ensureImage pulls an image unless it is already present. Images built by Servera are
