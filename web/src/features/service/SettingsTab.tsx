@@ -874,8 +874,8 @@ function BuildSettings({ draft }: { draft: Draft }) {
       </Setting>
       {c.build.builder === 'static' ? (
         <>
-          <Setting title="Directory to serve" description="Relative to the root directory. Left empty, it serves public if the repository has that folder, otherwise the whole root directory." keywords="static public dist root folder">
-            <Input aria-label="Directory to serve" spellCheck={false} placeholder="public, or the root directory" className="font-mono" value={c.build.staticDir ?? ''} onChange={(e) => set('build', { staticDir: e.target.value })} />
+          <Setting title="Directory to serve" description="Relative to the root directory." keywords="static public dist root folder">
+            <Input aria-label="Directory to serve" spellCheck={false} placeholder="public" className="font-mono" value={c.build.staticDir ?? ''} onChange={(e) => set('build', { staticDir: e.target.value })} />
           </Setting>
           <Setting
             title="Single-page app"
