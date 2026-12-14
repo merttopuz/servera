@@ -11,6 +11,14 @@ How to write an entry:
   upgrading (a changed default, a manual step, a deprecation). Say "Nothing to do" otherwise.
 - At release time, rename **Unreleased** to the version and date: `## v0.2.0 (2027-01-15)`.
 
+## Unreleased
+
+### Added
+
+- **Unleash template.** Feature flags to release features gradually, to chosen users, and turn
+  them off without a deploy, in one step: Unleash on Postgres, with its first admin's password
+  generated, so its published default login never exists.
+
 ## v0.1.0-rc.15 (2026-12-14)
 
 ### Added

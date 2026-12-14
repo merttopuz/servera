@@ -1,0 +1,50 @@
+# Unleash with its Postgres. A Servera template (templates/README.md); `docker compose up` runs it
+# too. Unleash would make an `admin` with the published password `unleash4all` on its first start;
+# here that first admin gets the generated UNLEASH_DEFAULT_ADMIN_PASSWORD instead, so the default
+# login never exists. Unleash reads these variables only while it has no users.
+x-servera:
+  name: Unleash
+  description: Feature flags to release features gradually, to chosen users, and turn them off without a deploy, on Postgres.
+  category: Developer tools
+  website: https://www.getunleash.io
+  license: Apache-2.0
+  icon: { full: true }
+
+services:
+  unleash:
+    image: unleashorg/unleash-server:8
+    x-servera: { name: Unleash }
+    ports: ["4242:4242"]
+    environment:
+      DATABASE_URL: postgres://unleash:${POSTGRES_PASSWORD}@postgres:5432/unleash
+      DATABASE_SSL: "false"
+      UNLEASH_URL: https://${SERVERA_PUBLIC_DOMAIN:-localhost}
+      UNLEASH_DEFAULT_ADMIN_USERNAME: ${UNLEASH_DEFAULT_ADMIN_USERNAME:-admin}
+      UNLEASH_DEFAULT_ADMIN_PASSWORD: ${UNLEASH_DEFAULT_ADMIN_PASSWORD}
+    # Unleash exits, with status 0, when Postgres does not answer yet, and is then not started
+    # again; so it waits for Postgres first, and gives up with an error after 5 minutes.
+    command:
+      - sh
+      - -c
+      - |
+        tries=0
+        until nc -z postgres 5432; do
+          tries=$$((tries + 1))
+          if [ "$$tries" -ge 150 ]; then echo "Postgres did not answer in 5 minutes" >&2; exit 1; fi
+          sleep 2
+        done
+        exec node dist/server.js
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:18
+    x-servera: { name: Postgres }
+    environment:
+      POSTGRES_USER: unleash
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: unleash
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:

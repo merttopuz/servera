@@ -70,6 +70,7 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Matomo | Matomo (with a volume), MariaDB 11.8 | GPL-3.0-or-later |
 | Baserow | Baserow (with a volume), Postgres, Redis | MIT |
 | Vikunja | Vikunja (with a volume), Postgres | AGPL-3.0 |
+| Unleash | Unleash, Postgres | Apache-2.0 |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -137,6 +138,7 @@ becomes the admin instead, sign up right after deploying.
 | Matomo | `admin` (`MATOMO_ADMIN_USER`) with `MATOMO_ADMIN_PASSWORD`. Matomo installs from a web wizard that anyone could finish first, so the template fills it in itself before Matomo answers on its domain, and the wizard is never open. The install also makes a first website, "My website" for `https://example.com` (`MATOMO_SITE_NAME`, `MATOMO_SITE_URL`): change it under Administration → Websites → Manage and copy its tracking code from there. These variables are read on the first deploy only, so change the password and email in Matomo afterwards. Before moving it to a domain of your own, add that domain under Administration → System → General settings → Trusted Matomo hostname, or Matomo refuses the sign-in there. Its files live on the volume, so Matomo updates from its own dashboard, not through image updates. |
 | Baserow | `admin@example.com` (`BASEROW_ADMIN_EMAIL`) with `BASEROW_ADMIN_PASSWORD`. Baserow's first account becomes its instance admin, so the template signs that one up as soon as Baserow answers (the first start takes a few minutes), then turns off sign-up; invite people to a workspace, or turn sign-up back on in Admin → Settings. It does so only while Baserow has no account, so change the email and password in Baserow afterwards, not in the variables. If its log says someone else signed up first, remove these services and deploy the template again. |
 | Vikunja | Starts closed: no sign-up page. Make your account in a shell: `servera ssh -s Vikunja`, then `./vikunja user create -u you -e you@example.com` (it asks for the password) and `./vikunja user set-admin --admin you`; add other people the same way, or set `VIKUNJA_SERVICE_ENABLEREGISTRATION` to `true` to let them sign up. |
+| Unleash | `admin` (`UNLEASH_DEFAULT_ADMIN_USERNAME`) with `UNLEASH_DEFAULT_ADMIN_PASSWORD`. Unleash would otherwise make `admin` with its published password `unleash4all`; it reads these variables only while it has no users, so change the password in your Unleash profile afterwards, not in the variables. Add people under Admin → Users, and make the tokens your SDKs use under Admin → API access. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are
