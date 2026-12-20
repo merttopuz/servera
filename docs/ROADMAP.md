@@ -111,6 +111,16 @@ lists what is done (✅) and what remains.
 - ✅ Multi-node: join command, WireGuard mesh with routed subnets and cross-node isolation, proxies for
   private names across nodes, edge routing to any node, placement, cordon/drain, moving services and
   volumes with checksummed transfer ([multi-node guide](guides/multi-node.md), [ADR 0011](adr/0011-multi-node.md))
+- ✅ Servers behind a router (home and office machines with no public address): they dial out, take
+  only the work moved to them, do not vote, and reach each other through a public server; the
+  Servers page shows a private network that does not connect ([ADR 0085](adr/0085-servers-without-a-public-address.md));
+  ○ TCP proxies for their services, published on a public server
+- ✅ An installation with no public server, reached through a Cloudflare Tunnel the control plane
+  keeps, with a proxied record for every hostname it serves ([ADR 0086](adr/0086-an-installation-with-no-public-server.md));
+  ○ more servers in a tunnel installation; ○ moving it to a public address
+- ✅ Servera on your own computer: a guide for an Ubuntu VM on a Mac (checked with Lima on Apple
+  Silicon), Windows or another Linux ([guide](guides/your-own-computer.md)); ○ checked on Windows;
+  ○ the Mac app starting such a VM itself
 - ✅ `servera` CLI with Railway's commands and flags (device login, `up` from a local directory,
   logs, variables, `run`/`shell`, `ssh`/`connect` into containers, domains, volumes, backups, PITR,
   `api`) and a local MCP server with Railway's tool names plus Postgres tuning tools
