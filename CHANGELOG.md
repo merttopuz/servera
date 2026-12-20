@@ -15,6 +15,11 @@ How to write an entry:
 
 ## Unreleased
 
+### Fixed
+
+- **Scheduled backups past their retention are removed again.** Since v0.1.0-rc.4 every pruning
+  run failed before removing anything, so old scheduled backups stayed on disk and off-site.
+
 ## v0.1.0-rc.30 (2026-12-20)
 
 Umami and Gitea start with their admin protected, and paired apps show their device's name.
