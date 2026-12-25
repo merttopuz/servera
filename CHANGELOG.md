@@ -68,6 +68,8 @@ How to write an entry:
 
 ### Upgrade notes
 
+- Run `servera upgrade` on each computer where you use the command line, and take Servera for Mac 1.17: they have the
+  change to a `.env` too.
 - Behind Cloudflare or a tunnel, `X-Forwarded-For` now holds one address instead of two. An app that takes the second from
   the end has to take the last. With another CDN in front, `True-Client-IP` now holds the CDN's address, as `X-Forwarded-For`
   did before.

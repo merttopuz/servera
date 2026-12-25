@@ -1,0 +1,8 @@
+app: php-pdo-in-connection (PHP with Postgres)
+
+app php-pdo-in-connection: PHP, railpack in .
+
+database Postgres for php-pdo-in-connection
+DB_CONNECTION: asked (has one in .env)
+DB_USER: database Postgres {PGUSER}
+DB_PASS: database Postgres {PGPASSWORD}

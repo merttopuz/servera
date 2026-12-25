@@ -1,0 +1,6 @@
+app: express-mongo-in-connection (Express with MongoDB)
+
+app express-mongo-in-connection: Express, railpack in .
+
+database MongoDB for express-mongo-in-connection
+DB_CONNECTION: database MongoDB {MONGO_URL}

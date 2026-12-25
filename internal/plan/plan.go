@@ -579,6 +579,9 @@ func (p *Plan) shared(t *Tree, root string) {
 // settle decides where one variable of an app gets its value.
 func (p *Plan) settle(l envKnown, app int, generic string) (v Variable, kind string, ok bool) {
 	v, kind, ok = decide(l.envLine, app, p.Apps, generic)
+	if !ok && l.kept && !l.Off && databaseWhich.MatchString(l.Key) && !testOnly.MatchString(l.Key) {
+		v.From, ok = FromPerson, true // it says more than the kind of the database, so it was not sent
+	}
 	if !ok {
 		return v, kind, false
 	}

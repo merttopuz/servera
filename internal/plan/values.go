@@ -412,7 +412,8 @@ func decide(l envLine, me int, apps []App, generic string) (v Variable, kind str
 		v.From, v.Value = FromProduction, set
 		return v, "", true
 	}
-	if databaseWhich.MatchString(key) {
+	// DB_CONNECTION is a word in Laravel ("mysql") and a whole address elsewhere, which is read below.
+	if databaseWhich.MatchString(key) && (l.Off || scheme.FindString(value) == "") {
 		if l.Off || tellsNothing(value) {
 			return v, "", false
 		}

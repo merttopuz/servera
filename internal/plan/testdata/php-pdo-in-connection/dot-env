@@ -1,0 +1,3 @@
+DB_CONNECTION=mysql:host=localhost;dbname=shop
+DB_USER=root
+DB_PASS=local
