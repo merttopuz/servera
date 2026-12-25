@@ -33,7 +33,7 @@ How to write an entry:
   their systemd slice, the dashboard shows that limit as the server's memory. The warning that memory runs short, the
   room for a copy of a database and the choice of a server for a new service go by it too. Before, all of them looked at
   the whole machine, so apps were stopped at the limit without a warning. Without a limit nothing changes
-  ([guide](docs/guides/servers.md#a-memory-limit-for-servera)).
+  ([guide](docs/guides/servers.md#a-memory-limit-for-servera)). Thanks to @Yuj100.
 
 ## v0.1.0-rc.56 (2026-12-25)
 
