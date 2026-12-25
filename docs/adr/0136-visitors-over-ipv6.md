@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-25
 - **Related:** [0009 Private networking](0009-networking.md), [0063 Rate limits and the edge image](0063-rate-limits-and-the-edge-image.md),
-  [0086 Cloudflare Tunnel](0086-cloudflare-tunnel.md), [0111 Passkeys](0111-passkeys.md)
+  [0086 An installation with no public server](0086-an-installation-with-no-public-server.md), [0111 Passkeys](0111-passkeys.md)
 
 ## Context
 
