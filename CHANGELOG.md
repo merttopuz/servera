@@ -27,6 +27,8 @@ How to write an entry:
   go afterwards. You choose for which projects, how many at a time and how many an hour
   ([guide](docs/guides/builds.md#one-that-is-there-only-while-you-build)). The first extension that does it is on its
   way and not on the reviewed list yet. Thanks to @omersrnone.
+- **A guide for Next.js with Postgres**, from the repository to your own domain: migrations with Drizzle or Prisma, a health
+  check, variables of the build and what usually goes wrong ([guide](docs/guides/nextjs.md)).
 
 ### Changed
 
