@@ -21,6 +21,8 @@ How to write an entry:
   go afterwards. You choose for which projects, how many at a time and how many an hour
   ([guide](docs/guides/builds.md#one-that-is-there-only-while-you-build)). The first extension that does it is on its
   way and not on the reviewed list yet. Thanks to @omersrnone.
+- **A guide for moving from Heroku:** what each piece of an app there becomes here, and the move itself, with its data
+  and its domain ([guide](docs/guides/import-from-heroku.md)).
 
 ### Changed
 
