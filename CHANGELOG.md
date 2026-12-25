@@ -33,6 +33,8 @@ How to write an entry:
   and a job every night, and what differs for FastAPI ([guide](docs/guides/django.md)).
 - **A guide for moving from Heroku:** what each piece of an app there becomes here, and the move itself, with its data
   and its domain ([guide](docs/guides/import-from-heroku.md)).
+- **A guide for Laravel with MySQL**, from the repository to your own domain: migrations, a queue worker, the scheduler and
+  files in a bucket ([guide](docs/guides/laravel.md)).
 
 ### Changed
 
