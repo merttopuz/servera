@@ -432,7 +432,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := s.clientIP(r)
-	if !s.loginLimiter.allow(ip) {
+	if !s.loginLimiter.allow(networkOf(ip)) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a minute")
 		return
 	}

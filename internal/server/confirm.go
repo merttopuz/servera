@@ -426,7 +426,7 @@ func (s *Server) confirmPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if !s.loginLimiter.allow(s.clientIP(r)) {
+	if !s.loginLimiter.allow(networkOf(s.clientIP(r))) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a minute")
 		return
 	}

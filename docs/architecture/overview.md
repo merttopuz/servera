@@ -119,6 +119,8 @@ and ends as `skipped` when one fails or a newer push replaces it (guides/github.
   client's retry reaches the same address. Creating a service pushes every node its desired state,
   so the holders exist, and the name resolves, before the first container starts on any node. `scripts/client-matrix-test.sh` checks this with
   long-running clients in Node, Bun, Python, Go and Java, and nginx.
+- `servera-edge6`, with IPv6 only and the edge alone on it, where a server has a public IPv6 address: visitors over IPv6
+  then come with their own address ([ADR 0136](../adr/0136-visitors-over-ipv6.md)).
 - The edge proxy and the agent join every environment network on their node to route and
   health-check. The proxy's admin API listens on a **unix socket**, never on a network, so
   workloads cannot reconfigure it.

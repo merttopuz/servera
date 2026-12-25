@@ -525,7 +525,7 @@ func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "cross-origin request rejected")
 		return
 	}
-	if !s.loginLimiter.allow(s.clientIP(r)) {
+	if !s.loginLimiter.allow(networkOf(s.clientIP(r))) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a minute")
 		return
 	}

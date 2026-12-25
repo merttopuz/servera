@@ -190,15 +190,37 @@ func hasRateLimits(routes []protocol.Route) bool {
 // rateLimit is the edge handler that turns away a client address's requests beyond the route's
 // limit with 429 (caddy-ratelimit, in Servera's edge image; ADR 0063). The window slides, and the
 // client is who Caddy takes it to be: the connection's address, or Cloudflare's word for it when the
-// connection comes from Cloudflare (see trustedProxies).
-func rateLimit(host string, rl protocol.RateLimit) obj {
-	return obj{
+// connection comes from Cloudflare (see trustedProxies). One client has many IPv6 addresses to choose from,
+// so those count together by the /64 around them, which clientNetwork finds.
+func rateLimit(host string, rl protocol.RateLimit) []obj {
+	return []obj{clientNetwork(), {
 		"handler": "rate_limit",
 		"rate_limits": obj{host: obj{
-			"key":        "{http.vars.client_ip}",
+			"key":        "{servera.client_network}",
 			"window":     fmt.Sprintf("%ds", rl.WindowSeconds),
 			"max_events": rl.Requests,
 		}},
+	}}
+}
+
+// clientNetwork gives {servera.client_network} the client's IPv4 address, or the first four groups of its
+// IPv6 address, always written the same way. Caddy writes the address in its shortest form, where "::"
+// stands for two groups of zeros or more, so the patterns tell where in the address it is.
+func clientNetwork() obj {
+	const g = `([0-9a-f]+)`
+	mapping := func(pattern, network string) obj {
+		return obj{"input_regexp": "^" + pattern, "outputs": []string{network}}
+	}
+	return obj{
+		"handler": "map", "source": "{http.vars.client_ip}", "destinations": []string{"{servera.client_network}"},
+		"defaults": []string{"{http.vars.client_ip}"},
+		"mappings": []obj{
+			mapping(g+":"+g+":"+g+":"+g+":", "$1:$2:$3:$4"),
+			mapping(g+":"+g+":"+g+"::", "$1:$2:$3:0"),
+			mapping(g+":"+g+"::", "$1:$2:0:0"),
+			mapping(g+"::"+g+"(:[0-9a-f]+){4}$", "$1:0:0:$2"),
+			mapping(g+"::", "$1:0:0:0"),
+		},
 	}
 }
 
@@ -296,7 +318,7 @@ func (e *Edge) renderWith(routes []protocol.Route, opts renderOpts, certs ...Cer
 		}
 		// Before sign-in too: a client hammering a protected host is turned away here.
 		if limits && r.RateLimit != nil && r.RateLimit.Requests > 0 && r.RateLimit.WindowSeconds > 0 {
-			handlers = append(handlers, rateLimit(r.Host, *r.RateLimit))
+			handlers = append(handlers, rateLimit(r.Host, *r.RateLimit)...)
 		}
 		if r.AuthURL != "" {
 			auth, ok := forwardAuth(r.AuthURL, e.scheme(r.Host))

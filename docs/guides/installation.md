@@ -237,5 +237,5 @@ new release exists. See [Updates](upgrading.md).
 ## Uninstalling
 
 `docker compose -f /opt/servera/compose.yaml down` stops Servera but keeps every volume and backup.
-Deleting data is deliberately a manual step: remove the `servera-*` volumes, the containers labelled
-`dev.servera.managed=true`, `/opt/servera` and `/var/lib/servera` yourself after taking final backups.
+Deleting data is deliberately a manual step: remove the `servera-*` volumes, the containers and then the networks
+labelled `dev.servera.managed=true`, `/opt/servera` and `/var/lib/servera` yourself after taking final backups.

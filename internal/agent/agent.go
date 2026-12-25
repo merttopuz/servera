@@ -75,6 +75,7 @@ type Agent struct {
 	shipper    *logShipper
 	edge       *Edge
 	edgeKept   string // the start of the edge's container that keepEdgeConnections has seen
+	edge6      edge6Tried
 	builder    *Builder
 	access     *AccessLog
 
@@ -504,6 +505,9 @@ func (a *Agent) reconcileLoop(ctx context.Context) {
 		}
 		if cerr := a.runtime.syncTCPCerts(actx, a.cfg.DataDir, certs); cerr != nil {
 			err = errors.Join(err, fmt.Errorf("tcp proxy certificates: %w", cerr))
+		}
+		if eerr := a.ensureEdge6(actx); eerr != nil {
+			a.log.Warn("tell visitors over IPv6 apart", "err", eerr)
 		}
 		cancel()
 		a.desiredMu.Lock()

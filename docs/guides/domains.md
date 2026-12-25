@@ -204,9 +204,11 @@ in use are taken out. Let your app trust its proxy, whatever the proxy's address
 has no other way in from the internet, unless you gave it a [TCP proxy](tcp-proxy.md).
 
 - **Another CDN in front** (not Cloudflare): the address is the CDN's, as Servera cannot tell whether what it says is true.
-- **IPv6 straight to the server:** the address is that of the server's own Docker network, the same for every such visitor,
-  as Docker passes these connections on by itself. Cloudflare's proxy avoids it, and so does a domain without an `AAAA`
-  record.
+- **IPv6 straight to the server:** the address is the visitor's own, with Docker 29 or newer. Docker then has the server pass
+  IPv6 packets on, and that has to stay so: do not set `net.ipv6.conf.all.forwarding` to 0. In rare setups every such
+  visitor has the address of a Docker network instead, and so does everybody through Cloudflare where the domain has only an
+  `AAAA` record. The agent's log says why: `docker logs servera-agent 2>&1 | grep IPv6`. One reason is a Linux kernel that takes
+  its IPv6 route from the router itself, which Ubuntu's own setup does not do.
 
 ## Rate limits
 
@@ -215,13 +217,14 @@ or hour. Beyond it, the edge answers `429 Too Many Requests` before the request 
 (or the sign-in of a Team only domain). It applies at once, with no deploy; **Remove Limit** takes
 it off.
 
-- A visitor is an address. Behind Cloudflare's proxy (orange cloud), it is the visitor's own
-  address, which Cloudflare passes on, not Cloudflare's; Servera believes that only from Cloudflare's
-  published addresses.
+- A visitor is an address, or with IPv6 the network around it (its /64), as one visitor has many addresses there. Behind
+  Cloudflare's proxy (orange cloud), it is the visitor's own address, which Cloudflare passes on, not Cloudflare's; Servera
+  believes that only from Cloudflare's published addresses.
 - The window slides: 100 a minute is 100 in any 60 seconds, not per clock minute.
 - Each server counts on its own. A service served from several servers lets a visitor make up to the
   limit on each.
-- People behind one address (an office, a mobile carrier) share its limit: leave room for them.
+- People behind one address (an office, a mobile carrier) share its limit, and so do servers in one /64 at some hosting
+  providers: leave room for them.
 
 See [ADR 0063](../adr/0063-rate-limits-and-the-edge-image.md).
 

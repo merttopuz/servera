@@ -117,7 +117,7 @@ func (s *Server) samlACS(w http.ResponseWriter, r *http.Request) {
 		s.ssoFail(w, r, "The sign-in link expired or was opened in another browser. Start again here.")
 		return
 	}
-	if !s.loginLimiter.allow(s.clientIP(r)) {
+	if !s.loginLimiter.allow(networkOf(s.clientIP(r))) {
 		s.ssoFail(w, r, "Too many attempts. Try again in a minute.")
 		return
 	}

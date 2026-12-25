@@ -140,6 +140,7 @@ record supersedes an earlier one.
 | [0133](0133-extensions-add-build-servers.md) | An extension can add build servers | Accepted |
 | [0134](0134-limits-per-workspace.md) | Limits per workspace | Accepted |
 | [0135](0135-replica-autoscaling.md) | Replicas that follow the CPU | Accepted |
+| [0136](0136-visitors-over-ipv6.md) | Visitors over IPv6 come with their own address | Accepted |
 
 ## Template
 

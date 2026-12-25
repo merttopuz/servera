@@ -99,7 +99,7 @@ type cliLoginStartResponse struct {
 func (s *Server) cliLoginStart(w http.ResponseWriter, r *http.Request) {
 	var in cliLoginStartRequest
 	_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in)
-	if !s.loginLimiter.allow(s.clientIP(r)) {
+	if !s.loginLimiter.allow(networkOf(s.clientIP(r))) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a minute")
 		return
 	}
@@ -186,7 +186,7 @@ func (s *Server) cliLoginInfo(w http.ResponseWriter, r *http.Request) {
 	project := l.project
 	out := cliLoginInfoResponse{
 		UserCode: l.userCode, Client: l.client, Agent: l.agent, CreatedAt: l.created,
-		IP: l.ip, UserAgent: l.userAgent, RequestedFromHere: l.ip == s.clientIP(r), Approved: l.token != "",
+		IP: l.ip, UserAgent: l.userAgent, RequestedFromHere: networkOf(l.ip) == networkOf(s.clientIP(r)), Approved: l.token != "",
 	}
 	s.cli.mu.Unlock()
 	if project != uuid.Nil && s.authorizeProject(r, project, "viewer") == nil {

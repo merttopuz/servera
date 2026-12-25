@@ -39,11 +39,15 @@ func TestEdgeRateLimit(t *testing.T) {
 		t.Fatalf("no stream guard first: %v / %v", api, web)
 	}
 	api, web = api[1:], web[1:]
+	if len(api) == 0 || api[0]["handler"] != "map" {
+		t.Fatalf("no network of the client first: %v", api)
+	}
+	api = api[1:]
 	if len(api) != 3 || api[0]["handler"] != "rate_limit" || api[1]["handler"] != "reverse_proxy" {
 		t.Fatalf("api handlers: %v", api)
 	}
 	zone := api[0]["rate_limits"].(obj)["api.example.com"].(obj)
-	if zone["key"] != "{http.vars.client_ip}" || zone["window"] != "60s" || zone["max_events"] != 100 {
+	if zone["key"] != "{servera.client_network}" || zone["window"] != "60s" || zone["max_events"] != 100 {
 		t.Fatalf("zone %v", zone)
 	}
 	if len(web) != 1 {

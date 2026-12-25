@@ -11,7 +11,7 @@ import (
 // for the services too, so a service must not have one of these names (ADR 0117).
 var ownNames = []string{
 	"servera-agent", "servera-buildkit", "servera-db", "servera-edge", "servera-edge-keep",
-	"servera-former-door", "servera-home-door", "servera-mesh", "servera-mover", "servera-receiver",
+	"servera-edge6-look", "servera-former-door", "servera-home-door", "servera-mesh", "servera-mover", "servera-receiver",
 	"servera-server", "servera-storage", "servera-tunnel", "servera-upgrader", "servera-voter",
 }
 

@@ -464,7 +464,7 @@ func (s *Server) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		s.ssoFail(w, r, "The provider did not sign you in ("+words.Cut(e, 60)+").")
 		return
 	}
-	if !s.loginLimiter.allow(s.clientIP(r)) {
+	if !s.loginLimiter.allow(networkOf(s.clientIP(r))) {
 		s.ssoFail(w, r, "Too many attempts. Try again in a minute.")
 		return
 	}

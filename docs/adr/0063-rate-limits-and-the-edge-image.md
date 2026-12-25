@@ -28,7 +28,8 @@ and modules are compiled in.
    domain behind the orange cloud limits each visitor, not each Cloudflare server, and a client that
    connects directly cannot pose as another. The access logs get the same client address, and since
    2026-12-25 so do the services: `X-Forwarded-For` and `X-Real-IP` hold this one address, and other
-   headers for it (`True-Client-Ip` and the like) hold the same where a request has them.
+   headers for it (`True-Client-Ip` and the like) hold the same where a request has them. With IPv6 a limit counts the /64
+   around the address ([ADR 0136](0136-visitors-over-ipv6.md)).
 5. **An edge without the module still serves**: Caddy refuses the whole configuration with an
    unknown module, so the agent loads it again without the limits and reports that the edge needs
    Servera's image.

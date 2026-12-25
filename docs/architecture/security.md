@@ -47,7 +47,7 @@ See [ADR 0016](../adr/0016-build-isolation.md); checked by `scripts/security-tes
   cookies that bind a sign-in through an identity provider and one with a passkey to the browser that
   began it carry the prefix too. Sessions expire after 30 idle days and at the latest 90 days after sign-in;
   expired ones are deleted daily.
-- Sign-in is rate-limited per client address (taken from `X-Forwarded-For` only when the request
+- Sign-in is rate-limited per client address, with IPv6 per /64 network (taken from `X-Forwarded-For` only when the request
   comes from the edge proxy) and failed attempts per account, so guessing from many addresses is
   slowed too.
 - A passkey ([ADR 0111](../adr/0111-passkeys.md)) is bound to the dashboard's configured name, not to a

@@ -48,6 +48,11 @@ How to write an entry:
 - **Behind Cloudflare or a tunnel, apps see each visitor's own address.** `X-Forwarded-For` ended with Cloudflare's or the
   tunnel's, so apps that count sign-ins or requests by address took many visitors for one. So did the dashboard. Now the
   visitor's address is the only one there, and in `X-Real-IP` too.
+- **Visitors who come straight over IPv6 have their own address.** They all had the address of a Docker network, so a rate limit
+  took them for one visitor and neither apps nor the HTTP logs could tell them apart. Limits now count an IPv6 visitor by the
+  network around the address, as one visitor has many addresses there
+  ([guide](docs/guides/domains.md#what-your-app-learns-about-a-visitor)).
+- **Buckets work on a server whose kernel has no IPv6.** Their storage did not start there.
 - **Importing a Postgres from Heroku.** Heroku keeps a schema of its own in each database, which its customers may not read,
   and the import ended there. It now leaves that schema behind, with what calls it and Heroku's roles.
 - **A memory limit on Servera's containers counts.** Where you limit them together, for example with `MemoryMax=` on
@@ -61,6 +66,11 @@ How to write an entry:
 - Behind Cloudflare or a tunnel, `X-Forwarded-For` now holds one address instead of two. An app that takes the second from
   the end has to take the last. With another CDN in front, `True-Client-IP` now holds the CDN's address, as `X-Forwarded-For`
   did before.
+- On a server with a public IPv6 address, open connections over IPv6 close once, shortly after the upgrade, and
+  Docker has the server pass IPv6 packets on. Leave that on: a `net.ipv6.conf.all.forwarding=0` in `/etc/sysctl.d` keeps
+  these visitors out, for up to an hour. If you closed ports 80 and 443 for IPv6 in `ufw`, that no longer keeps visitors from
+  the edge, as with IPv4: close them at your provider's firewall, or remove the `AAAA` record. With Docker 28 or older none
+  of this changes.
 
 ## v0.1.0-rc.56 (2026-12-25)
 

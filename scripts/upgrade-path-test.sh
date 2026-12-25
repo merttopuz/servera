@@ -7,8 +7,9 @@
 #   3. upgrades to the current tree the way that version's users would (its upgrade.sh when it can
 #      hand over to the new one, otherwise the new installer), while requesting the app every
 #      200 ms: no request may fail unless the upgrade said the edge restarts
-#   4. checks the data, the pre-upgrade backup, and that the earlier version still starts on the
-#      new schema (expand/contract)
+#   4. checks the data, that a visitor over IPv6 comes with their own address (ADR 0136), the
+#      pre-upgrade backup, and that the earlier version still starts on the new schema
+#      (expand/contract)
 #   5. upgrades again to a version whose upgrade script and edge definition differ: the script must
 #      hand over, warn about the edge, and the app may go at most 3 s without an answer; an edge
 #      recreated outside an upgrade must reach the apps again as soon
@@ -130,6 +131,15 @@ APP="curl -fsSk --max-time 10 --resolve $HOST:443:127.0.0.1 https://$HOST/"
 for _ in $(seq 1 60); do grep -q Hostname <<<"$(vmsh "$APP" 2>/dev/null)" && break; sleep 3; done
 check "app answers on $HOST" "Hostname" "$APP"
 
+# A public IPv6 address for the VM, and a visitor who comes over it from a network of their own (ADR 0136).
+vmsh "ip netns add v6 && ip link add v6h type veth peer name v6p netns v6 && ip link set v6h up && ip addr add 2001:db8:6::1/64 dev v6h nodad &&
+  ip -n v6 link set v6p up && ip -n v6 addr add 2001:db8:6::2/64 dev v6p nodad && ip -6 route add default via 2001:db8:6::2 metric 4000" || fail "give the VM an IPv6 address"
+ipv6_visitor() { # DESC
+  local visit="ip netns exec v6 curl -sk --max-time 5 --resolve '$HOST:443:[2001:db8:6::1]' https://$HOST/"
+  for _ in $(seq 1 20); do grep -q 'X-Forwarded-For: 2001:db8:6::2' <<<"$(vmsh "$visit" 2>/dev/null)" && break; sleep 1; done
+  check "$1: a visitor over IPv6 has their own address" "X-Forwarded-For: 2001:db8:6::2" "$visit"
+}
+
 # probe_start/probe_stop request the app every 200 ms during an upgrade and count failures.
 probe_start() {
   vmsh "rm -f /tmp/probe.log; nohup bash -c 'while :; do echo \$(date +%s.%N) \$(curl -sk -o /dev/null -w \"%{http_code}\" --max-time 2 --resolve $HOST:443:127.0.0.1 https://$HOST/) >>/tmp/probe.log; sleep 0.2; done' >/dev/null 2>&1 & echo \$! >/tmp/probe.pid"
@@ -174,6 +184,7 @@ else
   [ "$FAILED" -eq 0 ] && ok "the app answered all $TOTAL requests during the upgrade" || fail "$FAILED of $TOTAL requests failed while the edge did not change"
 fi
 data_kept "$V1"
+ipv6_visitor "$V1"
 # ADR 0042: the installation's administrator became a flag on the user; whoever owned a workspace
 # before the upgrade administers the installation after it.
 check "the owner still administers the installation" '"admin":true' "$API/me"
@@ -206,6 +217,7 @@ check "upgrade.sh is $V2's" "# $V2" "tail -1 /opt/servera/upgrade.sh"
 ok "edge restart: $FAILED of $TOTAL requests failed, the longest gap $GAP ms"
 [ "$GAP" -le 3000 ] || fail "the app went $GAP ms without an answer across the edge restart"
 check "app answers after the edge restart" "Hostname" "$APP"
+ipv6_visitor "after the edge restart"
 
 step "An edge recreated outside an upgrade reaches the apps at once"
 # Its new container starts on servera-system alone: the agent joins it to the environment
@@ -217,6 +229,7 @@ read -r FAILED TOTAL GAP <<<"$(probe_stop)"
 check "the edge is on the app's network again" "servera-env-" "docker inspect -f '{{range \$n, \$_ := .NetworkSettings.Networks}}{{\$n}} {{end}}' servera-edge"
 ok "edge recreated: the longest gap $GAP ms ($FAILED of $TOTAL requests failed)"
 [ "$GAP" -le 3000 ] || fail "the app went $GAP ms without an answer after the edge was recreated"
+ipv6_visitor "after the edge was recreated"
 
 step "Upgrade $V2 → $V3, which never becomes healthy"
 vmsh "docker load -q -i /tmp/servera-$V3.tar >/dev/null"

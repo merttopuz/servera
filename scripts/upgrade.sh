@@ -369,7 +369,7 @@ announce_edge() {
     # Its image is there before the old one stops: nothing answers for as long as it is fetched.
     local nets
     compose pull -q --policy missing servera-edge >/dev/null 2>&1 || true
-    nets=$(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' servera-edge 2>/dev/null | tr ' ' '\n' | grep '^servera-env-' || true)
+    nets=$(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' servera-edge 2>/dev/null | tr ' ' '\n' | grep -e '^servera-env-' -e '^servera-edge6$' || true)
     docker stop -t 1 servera-edge >/dev/null 2>&1 || true
     up --no-deps servera-edge
     rejoin_edge "$nets"
