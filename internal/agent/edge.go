@@ -331,10 +331,10 @@ func (e *Edge) renderWith(routes []protocol.Route, opts renderOpts, certs ...Cer
 			if opts.guard {
 				proxy["stream_close_delay"] = streamCloseDelay
 			}
-			proxy["headers"] = obj{"request": obj{"set": obj{
+			proxy["headers"] = obj{"request": aboutVisitor(obj{
 				wakeHeader:          []string{r.ServiceID + "/" + r.EnvironmentID},
 				"X-Forwarded-Proto": []string{e.scheme(r.Host)},
-			}}}
+			})}
 			handlers = append(handlers, proxy)
 			route := obj{"match": []obj{{"host": []string{r.Host}}}, "handle": handlers, "terminal": true}
 			switch r.TLS {
@@ -362,11 +362,11 @@ func (e *Edge) renderWith(routes []protocol.Route, opts renderOpts, certs ...Cer
 				// Every request gets an ID, passed to the app and returned to the client,
 				// so a request can be found in the HTTP logs (servera logs --http --request-id).
 				"headers": obj{
-					"request": obj{"set": obj{
+					"request": aboutVisitor(obj{
 						// With its port: the address in the visitor's browser, which apps compare its Origin with.
 						"X-Forwarded-Host": []string{"{http.request.hostport}"},
 						"X-Request-Id":     []string{"{http.request.uuid}"},
-					}},
+					}),
 					"response": obj{"set": obj{"X-Request-Id": []string{"{http.request.uuid}"}}},
 				},
 			}),
@@ -617,6 +617,16 @@ func (e *Edge) wakeUpstream() (string, bool) {
 	return onSystemNetwork(u.Host), true
 }
 
+// aboutVisitor adds to the headers a service gets what the edge knows of the visitor, and takes away
+// what else a request says about the way it came: an app that trusts its proxy believes all of it, and
+// only the edge knows. The address is one, the visitor's own, also behind Cloudflare or a tunnel
+// (client_ip in withEdgeTimeouts): an app that looks one proxy back must not find Cloudflare there.
+func aboutVisitor(set obj) obj {
+	set["X-Forwarded-For"] = []string{"{http.vars.client_ip}"}
+	set["X-Real-Ip"] = []string{"{http.vars.client_ip}"}
+	return obj{"set": set, "delete": []string{"Forwarded", "X-Forwarded-Port", "X-Forwarded-Prefix", "X-Forwarded-Server", "X-Forwarded-Ssl"}}
+}
+
 // route0 is a plain reverse proxy to ups, long enough to wait for a service that wakes.
 func route0(ups []obj) obj {
 	return obj{"handler": "reverse_proxy", "upstreams": ups,
@@ -655,14 +665,14 @@ func forwardAuth(authURL, scheme string) (obj, bool) {
 		"upstreams": []obj{{"dial": onSystemNetwork(dial)}},
 		"transport": transport,
 		"rewrite":   obj{"method": "GET", "uri": path},
-		"headers": obj{"request": obj{"set": obj{
+		"headers": obj{"request": aboutVisitor(obj{
 			// The control plane is reached by its own name, not the protected host's.
 			"Host":             []string{u.Host},
 			"X-Servera-Host":   []string{"{http.request.hostport}"},
 			"X-Servera-Uri":    []string{"{http.request.uri}"},
 			"X-Servera-Proto":  []string{scheme},
 			"X-Servera-Method": []string{"{http.request.method}"},
-		}}},
+		})},
 		// A 2xx is an empty handle_response route: the request goes on to the service.
 		"handle_response": []obj{{"match": obj{"status_code": []int{2}}, "routes": []obj{}}},
 	}, true

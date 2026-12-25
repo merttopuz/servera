@@ -15,6 +15,12 @@ How to write an entry:
 
 ## Unreleased
 
+### Security
+
+- **What an app hears about a visitor comes from Servera alone.** The edge replaces or takes out every header that says
+  how a request arrived, so that a visitor cannot claim it
+  ([guide](docs/guides/domains.md#what-your-app-learns-about-a-visitor)).
+
 ### Added
 
 - **Build servers that are there only while you build.** An extension can add a build server when a build waits and let it
@@ -29,11 +35,21 @@ How to write an entry:
 
 ### Fixed
 
+- **Behind Cloudflare or a tunnel, apps see each visitor's own address.** `X-Forwarded-For` ended with Cloudflare's or the
+  tunnel's, so apps that count sign-ins or requests by address took many visitors for one. So did the dashboard. Now the
+  visitor's address is the only one there, and in `X-Real-IP` too.
+- **Importing a Postgres from Heroku.** Heroku keeps a schema of its own in each database, which its customers may not read,
+  and the import ended there. It now leaves that schema behind, with what calls it and Heroku's roles.
 - **A memory limit on Servera's containers counts.** Where you limit them together, for example with `MemoryMax=` on
   their systemd slice, the dashboard shows that limit as the server's memory. The warning that memory runs short, the
   room for a copy of a database and the choice of a server for a new service go by it too. Before, all of them looked at
   the whole machine, so apps were stopped at the limit without a warning. Without a limit nothing changes
   ([guide](docs/guides/servers.md#a-memory-limit-for-servera)). Thanks to @Yuj100.
+
+### Upgrade notes
+
+- Behind Cloudflare or a tunnel, `X-Forwarded-For` now holds one address instead of two. An app that takes the second from
+  the end has to take the last.
 
 ## v0.1.0-rc.56 (2026-12-25)
 

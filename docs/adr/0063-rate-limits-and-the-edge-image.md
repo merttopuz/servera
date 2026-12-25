@@ -26,7 +26,8 @@ and modules are compiled in.
 4. **The client is the connection's address, or Cloudflare's word for it** (`Cf-Connecting-Ip`)
    when the connection comes from one of Cloudflare's published addresses (trusted proxies), so a
    domain behind the orange cloud limits each visitor, not each Cloudflare server, and a client that
-   connects directly cannot pose as another. The access logs get the same client address.
+   connects directly cannot pose as another. The access logs get the same client address, and since
+   2026-12-25 so do the services: `X-Forwarded-For` and `X-Real-IP` hold this one address.
 5. **An edge without the module still serves**: Caddy refuses the whole configuration with an
    unknown module, so the agent loads it again without the limits and reports that the edge needs
    Servera's image.

@@ -96,3 +96,65 @@ SQL`,
 	}
 	check("the dump", string(b), "SELECT 1;")
 }
+
+// What Heroku adds to each database stays there: its schema, the event triggers that call it, its roles. An
+// event trigger of the app's own comes over, and rows that only look like one are rows.
+func TestPostgresImportFromHeroku(t *testing.T) {
+	if _, err := exec.LookPath("awk"); err != nil {
+		t.Skip("no awk")
+	}
+	const own = `CREATE EVENT TRIGGER mine ON ddl_command_end
+         WHEN TAG IN ('CREATE TABLE')
+   EXECUTE FUNCTION public.mine();
+COMMENT ON EVENT TRIGGER mine IS 'kept';
+`
+	const rows = `COPY public.notes (id, body) FROM stdin;
+CREATE EVENT TRIGGER x EXECUTE FUNCTION _heroku.y();
+\.
+`
+	const theirs = `CREATE EVENT TRIGGER validate_extension ON ddl_command_end
+         WHEN TAG IN ('CREATE EXTENSION')
+   EXECUTE FUNCTION _heroku.validate_extension();
+ALTER EVENT TRIGGER validate_extension ENABLE ALWAYS;
+COMMENT ON EVENT TRIGGER validate_extension IS 'theirs';
+`
+	for _, heroku := range []bool{true, false} {
+		dir := t.TempDir()
+		asked := "exit 0"
+		if heroku {
+			asked = "echo 1"
+		}
+		for name, script := range map[string]string{
+			"pg_dumpall": "echo 'CREATE ROLE somebody;'",
+			"pg_dump":    "echo \"-- $*\"\ncat <<'SQL'\n" + rows + theirs + own + "SQL",
+			"psql":       `case "$*" in *"nspname = '_heroku'"*) ` + asked + ` ;; *-At*) ;; *) cat >"$LOADED" ;; esac`,
+		} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cmd := exec.Command("bash", "-c", postgresImportScript)
+		loaded := filepath.Join(dir, "loaded.sql")
+		cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"), "LOADED="+loaded, "SOURCE_URL=postgres://x/app",
+			"POSTGRES_USER=app", "POSTGRES_PASSWORD=x", "POSTGRES_DB=app")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		b, err := os.ReadFile(loaded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sql := string(b)
+		if !strings.Contains(sql, rows+own+"COMMIT;") && heroku || !strings.Contains(sql, rows+theirs+own+"COMMIT;") && !heroku {
+			t.Errorf("heroku %v:\n%s", heroku, sql)
+		}
+		for _, of := range []string{"--exclude-schema=_heroku", "--no-owner --no-privileges"} {
+			if strings.Contains(sql, of) != heroku {
+				t.Errorf("heroku %v, and %s: %s", heroku, of, sql)
+			}
+		}
+		if strings.Contains(sql, "CREATE ROLE somebody") == heroku {
+			t.Errorf("heroku %v, and its roles:\n%s", heroku, sql)
+		}
+	}
+}

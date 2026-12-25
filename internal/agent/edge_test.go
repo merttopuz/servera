@@ -322,3 +322,46 @@ func TestAFormerHomePassesCertificateChecksOn(t *testing.T) {
 		t.Error("an ordinary server passes them on")
 	}
 }
+
+// A service, one that wakes and the question whether a visitor may in all get the visitor's address as
+// the edge knows it, and nothing a visitor claims about the way the request came.
+func TestEdgeTellsWhatItKnowsOfTheVisitor(t *testing.T) {
+	e := &Edge{AskURL: "http://servera-agent:9090/ask", TunnelSubnet: "172.30.0.0/16"}
+	raw, _ := json.Marshal(e.render([]protocol.Route{
+		{Host: "up.example.com", Upstreams: []string{"a:80"}, ServiceID: "s1", EnvironmentID: "e1"},
+		{Host: "sleeps.example.com", Asleep: true, ServiceID: "s2", EnvironmentID: "e1"},
+		{Host: "closed.example.com", Upstreams: []string{"c:80"}, ServiceID: "s3", EnvironmentID: "e1", AuthURL: "http://servera-server:8080/edge/auth"},
+	}))
+	var proxies int
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case []any:
+			for _, x := range v {
+				walk(x)
+			}
+		case map[string]any:
+			if v["handler"] == "reverse_proxy" {
+				proxies++
+				b, _ := json.Marshal(v["headers"])
+				for _, want := range []string{`"X-Forwarded-For":["{http.vars.client_ip}"]`, `"X-Real-Ip":["{http.vars.client_ip}"]`,
+					`"delete":["Forwarded","X-Forwarded-Port","X-Forwarded-Prefix","X-Forwarded-Server","X-Forwarded-Ssl"]`} {
+					if !strings.Contains(string(b), want) {
+						t.Errorf("a proxy without %s: %s", want, b)
+					}
+				}
+			}
+			for _, x := range v {
+				walk(x)
+			}
+		}
+	}
+	var cfg any
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	walk(cfg)
+	if proxies != 4 {
+		t.Errorf("%d proxies, want the three services' and the question", proxies)
+	}
+}

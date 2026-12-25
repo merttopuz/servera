@@ -187,6 +187,21 @@ A local installation is not reachable from the internet, so custom domains on it
 points but never become Live. Test the switch on a public server with a domain you can afford to
 break for a few minutes.
 
+## What your app learns about a visitor
+
+The app sees only the edge's connection. What the edge knows of the visitor is in the headers it adds to each request:
+
+| Header | Holds |
+| --- | --- |
+| `X-Forwarded-For`, `X-Real-IP` | The visitor's address, also behind Cloudflare's proxy or a tunnel |
+| `X-Forwarded-Proto` | `https` or `http` |
+| `X-Forwarded-Host` | The name in the visitor's browser, with its port |
+| `X-Request-Id` | The request's ID in the [HTTP logs](http-logs.md) |
+
+Whatever a visitor sends under these names is replaced, and `Forwarded`, `X-Forwarded-Port`, `X-Forwarded-Prefix`,
+`X-Forwarded-Server` and `X-Forwarded-Ssl` are taken out. So an app may trust its proxy, whatever the proxy's address is: a
+service has no other way in from the internet, unless you gave it a [TCP proxy](tcp-proxy.md).
+
 ## Rate limits
 
 **Rate Limit…** in a domain's ⋯ menu sets how many requests one visitor may make per second, minute

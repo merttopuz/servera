@@ -763,10 +763,33 @@ func importCommand(engine string) ([]string, error) {
 // them gets roles without passwords, and one that hides roles altogether is loaded without owners
 // and grants, as before. (pg_restore --clean drops object by object, which fails on a target that
 // already has the schema, for example partitioned tables an app's migrations created.)
+//
+// Heroku keeps a schema of its own in every database, _heroku, which its customers may not read, and event
+// triggers that call it: both stay behind, or nothing could be loaded. So do its roles and owners, which
+// are names it made up, on the smaller plans those of other customers too.
 const postgresImportScript = `set -e -o pipefail
 export PGPASSWORD="$POSTGRES_PASSWORD"
+heroku=$(psql "$SOURCE_URL" -X -Atc "select 1 from pg_namespace where nspname = '_heroku'" 2>/dev/null || true)
+dump() {
+  if [ -z "$heroku" ]; then pg_dump "$SOURCE_URL" --format=plain $own; return; fi
+  pg_dump "$SOURCE_URL" --format=plain $own --exclude-schema=_heroku | LC_ALL=C awk '
+    copy { print; if ($0 == "\\.") copy = 0; next }
+    /^COPY .* FROM stdin;$/ { copy = 1; print; next }
+    /^CREATE EVENT TRIGGER / { held = ""; holds = 1 }
+    holds {
+      held = held $0 "\n"
+      if (!/;$/) next
+      holds = 0
+      if (held ~ /EXECUTE (FUNCTION|PROCEDURE) _heroku\./) { split(held, word, " "); left[word[4]] = 1 } else printf "%s", held
+      next
+    }
+    /^ALTER EVENT TRIGGER / && ($4 in left) { next }
+    /^COMMENT ON EVENT TRIGGER / && ($5 in left) { next }
+    { print }'
+}
 t() { PGOPTIONS='-c client_min_messages=warning' psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q "$@"; }
-roles=$(pg_dumpall -d "$SOURCE_URL" --roles-only 2>/dev/null || pg_dumpall -d "$SOURCE_URL" --roles-only --no-role-passwords 2>/dev/null || true)
+roles=""
+if [ -z "$heroku" ]; then roles=$(pg_dumpall -d "$SOURCE_URL" --roles-only 2>/dev/null || pg_dumpall -d "$SOURCE_URL" --roles-only --no-role-passwords 2>/dev/null || true); fi
 own=""
 if [ -z "$roles" ]; then own="--no-owner --no-privileges"; fi
 # Every role but the connecting one.
@@ -776,7 +799,7 @@ drops=$(t -Atc "select coalesce(string_agg(format('DROP SCHEMA %I CASCADE;', nsp
 public="CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC; COMMENT ON SCHEMA public IS 'standard public schema';"
 # One transaction, committed only when pg_dump finished: if the source fails half-way, psql reaches
 # the end of its input with the transaction open and PostgreSQL rolls it back, drops included.
-{ echo "BEGIN;"; printf '%s\n' "$roles"; echo "$drops $public"; pg_dump "$SOURCE_URL" --format=plain $own && echo "COMMIT;"; } | t >/dev/null
+{ echo "BEGIN;"; printf '%s\n' "$roles"; echo "$drops $public"; dump && echo "COMMIT;"; } | t >/dev/null
 # Verification: exact row counts of every table on both sides (a slow source only skips it).
 counts() { awk -F'\t' 'FILENAME == ARGV[1] { s[$1] = $2; next } { seen[$1] = 1; print "count\t" $1 "\t" (($1 in s) ? s[$1] : -1) "\t" $2 } END { for (k in s) if (!(k in seen)) print "count\t" k "\t" s[k] "\t-1" }' "$1" "$2"; }
 q="` + dbengine.PostgresCounts + `"
