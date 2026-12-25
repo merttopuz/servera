@@ -3,7 +3,7 @@
 An open-source alternative to Railway: your apps and databases on your own servers, with a way back from a bad deploy, a deleted database, a careless agent or a lost server.
 
 - License: Apache 2.0, without a paid tier. Source: https://github.com/servera-build/servera
-- A public preview. Current release: v0.1.0-rc.56
+- A public preview. Current release: v0.1.0-rc.57
 - Install on a server (Ubuntu 24.04 or 26.04, 2 GB of memory, ports 80 and 443): `curl -fsSL https://get.servera.build | sudo bash`
 - Without a server: Servera for Mac turns the Mac itself into one, and publishes its apps through a free Cloudflare account (https://docs.servera.build/guides/your-own-computer). Download: https://github.com/servera-build/ios/releases/latest/download/Servera.dmg
 - For iPhone and iPad: Servera on the App Store (https://apps.apple.com/app/id6848118140). It shows the same projects as the dashboard and notifies you when something breaks (https://docs.servera.build/guides/phones)

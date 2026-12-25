@@ -25,5 +25,14 @@
     "source": "https://github.com/servera-build/extension-neighbours/blob/d350ec69dd4c38d123076fbaca730496b7a8a758/extension.compose.yaml",
     "sha256": "9c31b79bb95181f009cee51969d2384d1ad36cf46082052bcd5c0863ab1b08fe",
     "image": "ghcr.io/servera-build/extension-neighbours:0.1.0@sha256:33be623a43204e2c5994b9f2b473aa9b4ddb1d7909c54e8ccac00e8ed8d43860"
+  },
+  {
+    "id": "temporary-build-servers",
+    "name": "Temporary Build Servers",
+    "about": "Orders a server when a build waits, and deletes it before it costs another hour. At Hetzner or Amazon Lightsail.",
+    "version": "0.1.0",
+    "source": "https://github.com/servera-build/extension-temporary-build-servers/blob/7e3cc76d563cacde173e953e06c0003dd4c99d3d/extension.compose.yaml",
+    "sha256": "0fc5c9b5ad97f5c7ec2d5add59489805936860863522a292cbc23e146ba3ae7d",
+    "image": "ghcr.io/servera-build/extension-temporary-build-servers:0.1.0@sha256:c2fca806caca6e7a0e52a4732abcb8d990f825d2926df56727f49ca27fe0d0d6"
   }
 ]

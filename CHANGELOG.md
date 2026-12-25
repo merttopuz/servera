@@ -13,7 +13,7 @@ How to write an entry:
   upgrading (a changed default, a manual step, a deprecation). Say "Nothing to do" otherwise.
 - At release time, rename **Unreleased** to the version and date: `## v0.2.0 (2027-01-15)`.
 
-## Unreleased
+## v0.1.0-rc.57 (2026-12-25)
 
 ### Security
 
@@ -28,8 +28,10 @@ How to write an entry:
 
 - **Build servers that are there only while you build.** An extension can add a build server when a build waits and let it
   go afterwards. You choose for which projects, how many at a time and how many an hour
-  ([guide](docs/guides/builds.md#one-that-is-there-only-while-you-build)). The first extension that does it is on its
-  way and not on the reviewed list yet. Thanks to @omersrnone.
+  ([guide](docs/guides/builds.md#one-that-is-there-only-while-you-build)).
+- **Temporary Build Servers, an extension that does it** at Hetzner or Amazon Lightsail, written by @omersrnone. It
+  [orders a server](https://github.com/servera-build/extension-temporary-build-servers) when a build waits and deletes it
+  before it costs another hour. You pay the provider for it. Install it from *Settings → Extensions*.
 - **A guide for Next.js with Postgres**, from the repository to your own domain: migrations with Drizzle or Prisma, a health
   check, variables of the build and what usually goes wrong ([guide](docs/guides/nextjs.md)). Thanks to @merttopuz.
 - **A guide for Django with Postgres and a worker**, from the repository to your own domain: static files, migrations, Celery

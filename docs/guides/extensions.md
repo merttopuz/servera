@@ -4,10 +4,12 @@ An extension is an app that adds something to Servera: it shows a page of its ow
 do. It runs in a container on your installation, like any other app
 ([ADR 0129](../adr/0129-extensions.md)). They are in **Settings → Extensions**, and only administrators see them.
 
-Three are ours: [Errors](https://github.com/servera-build/extension-errors) finds the errors in your logs that are
+Four are on Servera's own list. [Errors](https://github.com/servera-build/extension-errors) finds the errors in your logs that are
 new since the last deploy, [Tripwire](https://github.com/servera-build/extension-tripwire) puts a fake key into your
-services and tells you when a thief tries it, and
-[Neighbours](https://github.com/servera-build/extension-neighbours) lets two Serveras watch each other.
+services and tells you when a thief tries it,
+[Neighbours](https://github.com/servera-build/extension-neighbours) lets two Serveras watch each other, and
+[Temporary Build Servers](https://github.com/servera-build/extension-temporary-build-servers) rents a server while
+something builds.
 
 Extensions are a beta. [Write one](#write-one) is for authors.
 
