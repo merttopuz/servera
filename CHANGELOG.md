@@ -20,6 +20,9 @@ How to write an entry:
 - **What an app hears about a visitor comes from Servera alone.** The edge replaces or takes out the headers that apps read
   for the visitor's address and the way a request came, so that a visitor cannot claim them
   ([guide](docs/guides/domains.md#what-your-app-learns-about-a-visitor)).
+- **Before Deploy, less of a `.env` leaves your computer.** Of a folder you drop, or run `servera up` in, only the names of the
+  variables go to your installation, and values that cannot be a secret. Some connection strings were taken for the path
+  of a database file or for the name of a database, and went with them. Thanks to @merttopuz.
 
 ### Added
 

@@ -191,10 +191,14 @@ const FILE = /^file:|^sqlite|\.(?:db|sqlite3?)$|^:memory:$/i
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
 const NEAR = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@\s]*@)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal|[a-z0-9_-]+|10\.[\d.]+|192\.168\.[\d.]+)(?::\d+)?(?:[/?#]\S*)?$/i
 
-/** The path of a database file, without what is written behind it: a token may be. */
+const WORD = /^[A-Za-z0-9_.+-]+$/
+// eslint-disable-next-line no-control-regex
+const NO_PATH = /[;=\u0000-\u001f\u007f]/
+
+/** The path of a database file, without what is written behind it: a token may be. A list of settings is none. */
 const fileOf = (value: string) => {
   const path = value.replace(/\?[^]*$/, '')
-  return FILE.test(path) && !/:\/\/|@/.test(path.replace(/^(?:sqlite[a-z0-9+.-]*|file):\/\//i, '')) ? path : ''
+  return FILE.test(path) && !NO_PATH.test(path) && !/:\/\/|@/.test(path.replace(/^(?:sqlite[a-z0-9+.-]*|file):\/\//i, '')) ? path : ''
 }
 
 /**
@@ -204,7 +208,7 @@ const fileOf = (value: string) => {
  */
 export function namesOnly(content: string): string {
   const told = (name: string, value: string) => {
-    if (!value || (WHICH.test(name) && ENGINE.test(value)) || HERE.test(value)) return value
+    if (!value || (WHICH.test(name) && WORD.test(value) && ENGINE.test(value)) || HERE.test(value)) return value
     if ((PLAIN.test(value) && (!HIDES.test(name) || PUBLIC.test(name))) || PAGE.test(value) || (PORT.test(name) && /^\d{2,5}$/.test(value))) return value
     if (fileOf(value)) return fileOf(value)
     const scheme = SCHEME.exec(value)?.[0]

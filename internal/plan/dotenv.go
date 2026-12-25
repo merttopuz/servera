@@ -160,10 +160,18 @@ func EnvValues(content string) map[string]string {
 
 var escaped = regexp.MustCompile(`(?s)\\.`)
 
+var (
+	noPath  = regexp.MustCompile(`[;=\x00-\x1f\x7f]`)
+	oneWord = regexp.MustCompile(`^[A-Za-z0-9_.+-]+$`)
+)
+
 // sqliteFile is the path of a database file, without what is written behind it: a file: address may
-// carry a token there. Empty for what is no path.
+// carry a token there. Empty for what is no path, as a list of settings that ends like one is not.
 func sqliteFile(v string) string {
 	v, _, _ = strings.Cut(v, "?")
+	if noPath.MatchString(v) {
+		return ""
+	}
 	rest := v
 	if s := scheme.FindString(v); strings.HasPrefix(strings.ToLower(s), "sqlite") || strings.EqualFold(s, "file://") {
 		rest = v[len(s):]
@@ -189,7 +197,7 @@ func NamesOnly(content string) string {
 		}
 		v := l.Value
 		switch {
-		case v == "" || v == keptMark || databaseWhich.MatchString(l.Key) && kindOfWord(v) != "":
+		case v == "" || v == keptMark || databaseWhich.MatchString(l.Key) && oneWord.MatchString(v) && kindOfWord(v) != "":
 		case localHosts.MatchString(v) && !strings.Contains(v, ","):
 		case plainWord.MatchString(v) && !hides(l.Key), webLocal.MatchString(v):
 		case portKey.MatchString(l.Key) && portOnly.MatchString(v):
