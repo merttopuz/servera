@@ -157,6 +157,7 @@ const BUILD = settings('Build Settings', 'build')
 const SOURCE = settings('Source Settings', 'source')
 const START = settings('Change Start Command', 'deploy', 'deploy.startCommand')
 const COMMAND = settings('Set Start Command', 'deploy', 'deploy.startCommand')
+const RESTART = settings('Change Restart Policy', 'deploy', 'deploy.restartPolicy')
 const PREPARE = settings('Change Pre-Deploy Command', 'deploy', 'deploy.preDeployCommand')
 const PORT = settings('Change Port', 'networking')
 /** The one press that sends requests where the service listens. */
@@ -244,6 +245,7 @@ const rules: Rule[] = [
   [/^deployment failed: not healthy before timeout: health command exited with code (\d+)(?:: ([\s\S]+))?/, ([, code, line]) => ({ title: 'It never passed its health check', detail: line ? undefined : exit(code), line, fix: CHECK })],
   [/^deployment failed: not healthy before timeout: ([\s\S]*?)(?:; it last printed: ([\s\S]+))?$/, ([, why, line]) => ({ title: 'It was not ready in time', detail: sentence(why), line, fix: CHECK })],
   [/^deployment did not become healthy in time/, () => ({ title: 'It was not ready in time', fix: CHECK })],
+  [/^exited with code 0\b/, () => ({ title: 'It stopped by itself', detail: 'It ended without an error, so it was not started again.', fix: RESTART })],
   [/^exited with code (\d+)/, ([, code]) => ({ title: 'It stopped by itself', detail: exit(code) })],
   [/^not responding to its health check/, () => ({ title: 'It stopped answering its health check' })],
   [/^CI failed(?:: ([\s\S]+))?$/, ([, checks]) => ({ title: 'Its checks failed', detail: checks && `${capital(listed(checks.replace(/ \([\w ]+\)/g, '').split(', ')))} did not pass.`, fix: { label: 'View Checks', checks: true } })],
@@ -279,6 +281,8 @@ function inItsPlace(p: Problem, config: ServiceConfig): Problem {
     if (startText(config.deploy)) return { ...p, fix: START }
     return config.source.type === 'image' ? { ...p, detail: 'Nothing in this image keeps running.' } : p
   }
+  // A serverless function has no restart policy: it runs while requests come.
+  if (p.fix === RESTART && config.source.type === 'code' && config.deploy.scale) return { ...p, fix: undefined }
   // Its image is Servera's own: there is none to change.
   if (config.source.type === 'http' && p.fix === SOURCE) return { ...p, fix: undefined }
   if (!p.fix || !('section' in p.fix) || config.source.type === 'repo') return p

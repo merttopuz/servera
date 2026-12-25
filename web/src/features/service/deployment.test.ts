@@ -229,6 +229,19 @@ describe('why it failed', () => {
     expect(skipped('a newer commit was pushed')).toBeNull()
   })
 
+  test('one that ended without an error, and where it is told to start again', () => {
+    const ended = (over: Partial<ServiceConfig> = {}) => problemOf(deployment({ status: 'crashed', statusDetail: 'exited with code 0', config: config(over) }))
+    expect(ended()).toEqual({
+      title: 'It stopped by itself',
+      detail: 'It ended without an error, so it was not started again.',
+      fix: { label: 'Change Restart Policy', tab: 'settings', section: 'deploy', target: 'deploy.restartPolicy' },
+    })
+    const code = { type: 'code' as const, autoDeploy: false }
+    expect(ended({ source: code })?.fix).toMatchObject({ target: 'deploy.restartPolicy' })
+    // It runs while requests come, so its settings have no such row.
+    expect(ended({ source: code, deploy: { resources: {}, scale: {} as NonNullable<ServiceConfig['deploy']['scale']> } })?.fix).toBeUndefined()
+  })
+
   test('whatever else the server says, and nothing when all is well', () => {
     expect(says('deployment failed: something new')).toEqual(['The deployment failed', 'Something new.', undefined])
     expect(says('servera.json: "replicas" must be a number')).toEqual(['servera.json has a mistake', '"replicas" must be a number.', undefined])

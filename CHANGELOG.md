@@ -24,6 +24,8 @@ How to write an entry:
 
 ### Changed
 
+- **A worker that ended without an error says why it was not started again**, and a button leads to its restart policy. It
+  said only "Exit code 0." before ([guide](docs/guides/troubleshooting.md#the-app-stops-later)).
 - **The guide says what a restart and sleep do to Servera on a Windows PC** ([guide](docs/guides/your-own-computer.md)).
   Thanks to @Yuj100.
 
