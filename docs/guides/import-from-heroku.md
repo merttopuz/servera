@@ -105,8 +105,10 @@ release: python manage.py migrate
 
 - **`web`** needs nothing when its command is part of your app or its packages, as here. Look only that it listens on
   `0.0.0.0` and `$PORT`. Commands that Heroku's buildpack brings do not exist here: for PHP (`heroku-php-apache2`,
-  `heroku-php-nginx`) set Settings → Running → **Start command** to `/start-container.sh`, and for Go, where the line names
-  the binary, to `./out`. A `Dockerfile` at the root comes first, though, and then the `Procfile` is not read. If yours is
+  `heroku-php-nginx`) set Settings → Running → **Start command** to `/start-container.sh`. When the line names a folder,
+  as in `heroku-php-apache2 public/`, add the variable `RAILPACK_PHP_ROOT_DIR=/app/public`; Laravel and Symfony do not need it.
+  For Go, where the line names the binary, the command is `./out`, for the worker too: `RAILPACK_GO_BIN` of each service says
+  which folder in `cmd/` it is built from. A `Dockerfile` at the root comes first, though, and then the `Procfile` is not read. If yours is
   only for development, set Settings → Source → Advanced → **Builder** to **Railpack**.
 - **`release`** is not run by itself. Put its command into the web service's Settings → Running → **Pre-deploy command**.
   As on Heroku, a new version does not start when it fails.
@@ -134,7 +136,7 @@ heroku pg:credentials:url DATABASE -a example-app
 ```
 
 On the Advanced tier the commands begin with `data:pg`: `heroku data:pg:credentials:url DATABASE -a example-app`, and
-`heroku data:pg:info` for its version.
+`heroku data:pg:info DATABASE -a example-app` for its version.
 
 In Servera, open the Postgres, then **Backups → ⋯ → Import Data…**, and paste the address that begins with `postgres://`.
 Servera takes a safety backup of what is there, copies everything in one transaction, and counts the rows of each table on

@@ -198,9 +198,15 @@ The app sees only the edge's connection. What the edge knows of the visitor is i
 | `X-Forwarded-Host` | The name in the visitor's browser, with its port |
 | `X-Request-Id` | The request's ID in the [HTTP logs](http-logs.md) |
 
-Whatever a visitor sends under these names is replaced, and `Forwarded`, `X-Forwarded-Port`, `X-Forwarded-Prefix`,
-`X-Forwarded-Server` and `X-Forwarded-Ssl` are taken out. So an app may trust its proxy, whatever the proxy's address is: a
-service has no other way in from the internet, unless you gave it a [TCP proxy](tcp-proxy.md).
+Whatever a visitor sends under these names is replaced. `CF-Connecting-IP`, `True-Client-IP`, `X-Client-IP` and
+`X-Cluster-Client-IP` hold the same address when a request has them, and `Forwarded` and the other `X-Forwarded-…` headers
+in use are taken out. Let your app trust its proxy, whatever the proxy's address is, for the headers in the table. A service
+has no other way in from the internet, unless you gave it a [TCP proxy](tcp-proxy.md).
+
+- **Another CDN in front** (not Cloudflare): the address is the CDN's, as Servera cannot tell whether what it says is true.
+- **IPv6 straight to the server:** the address is that of the server's own Docker network, the same for every such visitor,
+  as Docker passes these connections on by itself. Cloudflare's proxy avoids it, and so does a domain without an `AAAA`
+  record.
 
 ## Rate limits
 

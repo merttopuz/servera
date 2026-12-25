@@ -17,8 +17,8 @@ How to write an entry:
 
 ### Security
 
-- **What an app hears about a visitor comes from Servera alone.** The edge replaces or takes out every header that says
-  how a request arrived, so that a visitor cannot claim it
+- **What an app hears about a visitor comes from Servera alone.** The edge replaces or takes out the headers that apps read
+  for the visitor's address and the way a request came, so that a visitor cannot claim them
   ([guide](docs/guides/domains.md#what-your-app-learns-about-a-visitor)).
 
 ### Added
@@ -59,7 +59,8 @@ How to write an entry:
 ### Upgrade notes
 
 - Behind Cloudflare or a tunnel, `X-Forwarded-For` now holds one address instead of two. An app that takes the second from
-  the end has to take the last.
+  the end has to take the last. With another CDN in front, `True-Client-IP` now holds the CDN's address, as `X-Forwarded-For`
+  did before.
 
 ## v0.1.0-rc.56 (2026-12-25)
 

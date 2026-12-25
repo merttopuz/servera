@@ -99,7 +99,7 @@ tunnel, which moves along ([ADR 0115](0115-moving-the-home.md)).
 | The tunnel is deleted at Cloudflare | Unreachable until the next reconcile (15 s at most) creates a new one, points every record at it and restarts the connector, and Cloudflare routes the names to it (about a minute and a half more, measured) | The reconciler owns it |
 | A record is deleted or changed at Cloudflare | That hostname fails until the next reconcile puts it back | Only records with Servera's comment are touched |
 | The API token is revoked or loses a permission | The tunnel keeps serving (the connector has its own token); new domains get no record, and the domain's status says why | Settings → Cloudflare takes a new token |
-| A visitor sends `X-Forwarded-Proto` or `Cf-Connecting-Ip` itself | Ignored: only Cloudflare's addresses and `servera-system` are believed | The connector sets them for every request |
+| A visitor sends `X-Forwarded-Proto` or `Cf-Connecting-Ip` itself | Ignored: only Cloudflare's addresses and the containers on `servera-system` are believed | The connector sets them for every request |
 | A generated domain clashes with an existing record in the zone | That domain is not routed; its status names the clash | Servera never changes a record it did not create |
 
 ## Verified

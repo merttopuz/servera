@@ -172,7 +172,9 @@ work to the queue.
 
 Does the app have tasks with `runInBackground()`, or ones that run more often than each minute? The first are cut off when
 the run ends, and the second keep a run going into the next one, which is then skipped. Leave the cron schedule empty for
-such an app: set the start command to `php artisan schedule:work` and the restart policy to **Always**, as for the worker.
+such an app: set the start command to `php artisan schedule:work`, the restart policy to **Always** and **Overlap** to `0`, as for the
+worker. During a deployment the old and the new one still both run for a moment, so give tasks that must not run twice
+`onOneServer()`, which works with the Redis cache above.
 
 ## Files
 

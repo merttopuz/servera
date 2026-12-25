@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -173,7 +174,7 @@ func TestEdgeBehindTunnel(t *testing.T) {
 	}
 	s := string(raw)
 	for _, want := range []string{
-		`"10.200.0.0/24"`, `"173.245.48.0/20"`, // believed: the connector and Cloudflare
+		`"10.200.0.2/31"`, `"10.200.0.128/25"`, `"173.245.48.0/20"`, // believed: the connector and Cloudflare
 		`"status_code":308`, `"Location":["https://{http.request.host}{http.request.uri}"]`,
 		`"X-Forwarded-Proto":["http"]`,
 		`"X-Servera-Proto":["https"]`, `"X-Forwarded-Proto":["https"]`,
@@ -345,7 +346,7 @@ func TestEdgeTellsWhatItKnowsOfTheVisitor(t *testing.T) {
 				proxies++
 				b, _ := json.Marshal(v["headers"])
 				for _, want := range []string{`"X-Forwarded-For":["{http.vars.client_ip}"]`, `"X-Real-Ip":["{http.vars.client_ip}"]`,
-					`"delete":["Forwarded","X-Forwarded-Port","X-Forwarded-Prefix","X-Forwarded-Server","X-Forwarded-Ssl"]`} {
+					`"True-Client-Ip":[{"replace":"{http.vars.client_ip}"`, `"Forwarded",`, `"X-Forwarded-Scheme"`, `"X-Forwarded-Prefix"`} {
 					if !strings.Contains(string(b), want) {
 						t.Errorf("a proxy without %s: %s", want, b)
 					}
@@ -363,5 +364,36 @@ func TestEdgeTellsWhatItKnowsOfTheVisitor(t *testing.T) {
 	walk(cfg)
 	if proxies != 4 {
 		t.Errorf("%d proxies, want the three services' and the question", proxies)
+	}
+}
+
+// Behind a tunnel the connector is believed, which is a container. The network's gateway is none.
+func TestEdgeBelievesNoGateway(t *testing.T) {
+	for subnet, inside := range map[string][]string{
+		"10.200.0.0/24":  {"10.200.0.2", "10.200.0.3", "10.200.0.4", "10.200.0.127", "10.200.0.200", "10.200.0.255"},
+		"172.18.0.0/16":  {"172.18.0.2", "172.18.1.1", "172.18.255.254"},
+		"fd00:5::/64":    {"fd00:5::2", "fd00:5::ffff:1"},
+		"192.168.7.8/29": {"192.168.7.10", "192.168.7.14"},
+	} {
+		believed := func(a string) bool {
+			for _, r := range containers(subnet) {
+				if netip.MustParsePrefix(r).Contains(netip.MustParseAddr(a)) {
+					return true
+				}
+			}
+			return false
+		}
+		for _, a := range inside {
+			if !believed(a) {
+				t.Errorf("%s: %s is a container's and not believed", subnet, a)
+			}
+		}
+		p := netip.MustParsePrefix(subnet)
+		if believed(p.Addr().Next().String()) || believed("8.8.8.8") {
+			t.Errorf("%s: more than containers believed: %v", subnet, containers(subnet))
+		}
+	}
+	if containers("") != nil {
+		t.Error("no network, and still something believed")
 	}
 }

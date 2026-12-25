@@ -382,9 +382,8 @@ func (e *Edge) renderWith(routes []protocol.Route, opts renderOpts, certs ...Cer
 		if r.AuthURL != "" {
 			// The access cookie is the edge's: the service never sees it, so its logs cannot leak it.
 			proxy := route["handle"].([]obj)[len(route["handle"].([]obj))-1]
-			proxy["headers"].(obj)["request"].(obj)["replace"] = obj{
-				"Cookie": []obj{{"search_regexp": `(^|;\s*)` + edgeAccessCookie + `=[^;]*;?\s*`, "replace": "$1"}},
-			}
+			proxy["headers"].(obj)["request"].(obj)["replace"].(obj)["Cookie"] =
+				[]obj{{"search_regexp": `(^|;\s*)` + edgeAccessCookie + `=[^;]*;?\s*`, "replace": "$1"}}
 		}
 		switch r.TLS {
 		case "acme":
@@ -408,7 +407,7 @@ func (e *Edge) renderWith(routes []protocol.Route, opts renderOpts, certs ...Cer
 		// Cloudflare reached over HTTP: on to HTTPS, which Cloudflare serves (ADR 0086). Only the
 		// connector is believed about the scheme.
 		toHTTPS := obj{
-			"match": []obj{{"header": obj{"X-Forwarded-Proto": []string{"http"}}, "remote_ip": obj{"ranges": []string{e.TunnelSubnet}}}},
+			"match": []obj{{"header": obj{"X-Forwarded-Proto": []string{"http"}}, "remote_ip": obj{"ranges": containers(e.TunnelSubnet)}}},
 			"handle": []obj{{
 				"handler":     "static_response",
 				"status_code": 308,
@@ -621,10 +620,17 @@ func (e *Edge) wakeUpstream() (string, bool) {
 // what else a request says about the way it came: an app that trusts its proxy believes all of it, and
 // only the edge knows. The address is one, the visitor's own, also behind Cloudflare or a tunnel
 // (client_ip in withEdgeTimeouts): an app that looks one proxy back must not find Cloudflare there.
+// Other names for the address, which some libraries read first, hold the same where a request has them.
 func aboutVisitor(set obj) obj {
-	set["X-Forwarded-For"] = []string{"{http.vars.client_ip}"}
-	set["X-Real-Ip"] = []string{"{http.vars.client_ip}"}
-	return obj{"set": set, "delete": []string{"Forwarded", "X-Forwarded-Port", "X-Forwarded-Prefix", "X-Forwarded-Server", "X-Forwarded-Ssl"}}
+	const visitor = "{http.vars.client_ip}"
+	set["X-Forwarded-For"] = []string{visitor}
+	set["X-Real-Ip"] = []string{visitor}
+	same := obj{}
+	for _, name := range []string{"Cf-Connecting-Ip", "True-Client-Ip", "X-Client-Ip", "X-Cluster-Client-Ip"} {
+		same[name] = []obj{{"search_regexp": "^.*$", "replace": visitor}}
+	}
+	return obj{"set": set, "replace": same, "delete": []string{"Forwarded", "Front-End-Https", "X-Forwarded-Port", "X-Forwarded-Prefix",
+		"X-Forwarded-Protocol", "X-Forwarded-Scheme", "X-Forwarded-Server", "X-Forwarded-Ssl", "X-Url-Scheme"}}
 }
 
 // route0 is a plain reverse proxy to ups, long enough to wait for a service that wakes.
@@ -691,6 +697,29 @@ func insideMatch(host string, subnets []string) obj {
 	return obj{"host": []string{host}, "remote_ip": obj{"ranges": subnets}, "not": []obj{{"remote_ip": obj{"ranges": gateways}}}}
 }
 
+// containers are the addresses of a network's containers: all but its first, which is this server's own
+// and which visitors come from too (insideMatch).
+func containers(subnet string) []string {
+	p, err := netip.ParsePrefix(subnet)
+	if err != nil {
+		return nil
+	}
+	p = p.Masked()
+	var out []string
+	// The upper half each time, down to the gateway, which is left out with the network's own address.
+	for own := p.Addr().Next(); p.Bits() < own.BitLen(); {
+		half := netip.PrefixFrom(p.Addr(), p.Bits()+1)
+		b := half.Addr().AsSlice()
+		b[p.Bits()/8] |= 0x80 >> (p.Bits() % 8)
+		upper, _ := netip.AddrFromSlice(b)
+		if other := netip.PrefixFrom(upper, p.Bits()+1); !other.Contains(own) {
+			out = append(out, other.String())
+		}
+		p = half
+	}
+	return out
+}
+
 func (e *Edge) withEdgeTimeouts(server obj) obj {
 	server["read_header_timeout"] = "15s"
 	server["idle_timeout"] = "2m"
@@ -700,7 +729,7 @@ func (e *Edge) withEdgeTimeouts(server obj) obj {
 	// the connector on servera-system is the one that names it (ADR 0086).
 	ranges := cloudflareRanges
 	if e.TunnelSubnet != "" {
-		ranges = append(slices.Clone(cloudflareRanges), e.TunnelSubnet)
+		ranges = append(slices.Clone(cloudflareRanges), containers(e.TunnelSubnet)...)
 	}
 	server["trusted_proxies"] = obj{"source": "static", "ranges": ranges}
 	server["client_ip_headers"] = []string{"Cf-Connecting-Ip"}

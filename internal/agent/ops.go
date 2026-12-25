@@ -766,7 +766,8 @@ func importCommand(engine string) ([]string, error) {
 //
 // Heroku keeps a schema of its own in every database, _heroku, which its customers may not read, and event
 // triggers that call it: both stay behind, or nothing could be loaded. So do its roles and owners, which
-// are names it made up, on the smaller plans those of other customers too.
+// are names it made up, on the smaller plans those of other customers too. Only the roles that a row-level
+// policy is for are made, as pg_dump names them and nothing would load without them.
 const postgresImportScript = `set -e -o pipefail
 export PGPASSWORD="$POSTGRES_PASSWORD"
 heroku=$(psql "$SOURCE_URL" -X -Atc "select 1 from pg_namespace where nspname = '_heroku'" 2>/dev/null || true)
@@ -789,9 +790,13 @@ dump() {
 }
 t() { PGOPTIONS='-c client_min_messages=warning' psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q "$@"; }
 roles=""
-if [ -z "$heroku" ]; then roles=$(pg_dumpall -d "$SOURCE_URL" --roles-only 2>/dev/null || pg_dumpall -d "$SOURCE_URL" --roles-only --no-role-passwords 2>/dev/null || true); fi
+if [ -n "$heroku" ]; then
+  roles=$(psql "$SOURCE_URL" -X -Atc "select distinct format('CREATE ROLE %I;', r.rolname) from pg_policy p join pg_roles r on r.oid = any(p.polroles)" 2>/dev/null || true)
+else
+  roles=$(pg_dumpall -d "$SOURCE_URL" --roles-only 2>/dev/null || pg_dumpall -d "$SOURCE_URL" --roles-only --no-role-passwords 2>/dev/null || true)
+fi
 own=""
-if [ -z "$roles" ]; then own="--no-owner --no-privileges"; fi
+if [ -n "$heroku" ] || [ -z "$roles" ]; then own="--no-owner --no-privileges"; fi
 # Every role but the connecting one.
 roles=$(printf '%s\n' "$roles" | grep -v -E "^(CREATE|ALTER) ROLE \"?$POSTGRES_USER\"?( |;)" | ` + dbengine.PostgresRoles + ` || true)
 drops=$(t -Atc "select coalesce(string_agg(format('DROP SCHEMA %I CASCADE;', nspname), ' '), '') from pg_namespace where nspname !~ '^pg_' and nspname <> 'information_schema'")

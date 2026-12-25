@@ -127,7 +127,7 @@ COMMENT ON EVENT TRIGGER validate_extension IS 'theirs';
 		for name, script := range map[string]string{
 			"pg_dumpall": "echo 'CREATE ROLE somebody;'",
 			"pg_dump":    "echo \"-- $*\"\ncat <<'SQL'\n" + rows + theirs + own + "SQL",
-			"psql":       `case "$*" in *"nspname = '_heroku'"*) ` + asked + ` ;; *-At*) ;; *) cat >"$LOADED" ;; esac`,
+			"psql":       `case "$*" in *"nspname = '_heroku'"*) ` + asked + ` ;; *pg_policy*) echo 'CREATE ROLE u3abc;' ;; *-At*) ;; *) cat >"$LOADED" ;; esac`,
 		} {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
 				t.Fatal(err)
@@ -153,7 +153,7 @@ COMMENT ON EVENT TRIGGER validate_extension IS 'theirs';
 				t.Errorf("heroku %v, and %s: %s", heroku, of, sql)
 			}
 		}
-		if strings.Contains(sql, "CREATE ROLE somebody") == heroku {
+		if strings.Contains(sql, "CREATE ROLE somebody") == heroku || strings.Contains(sql, "CREATE ROLE u3abc") != heroku {
 			t.Errorf("heroku %v, and its roles:\n%s", heroku, sql)
 		}
 	}

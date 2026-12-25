@@ -59,8 +59,9 @@ MIDDLEWARE = [
   header when a visitor sends one.
 - WhiteNoise serves the static files from the app itself, so they need no other server.
 - Files that visitors upload (`FileField`, `ImageField`) are written into the container with these settings, and are gone
-  with the next deployment. Keep them in a [bucket](buckets.md), through `django-storages`, which the worker reaches too, or
-  in a [volume](volumes.md) of `web` mounted at `MEDIA_ROOT`.
+  with the next deployment. Keep them in a [bucket](buckets.md), through `django-storages`, which the worker reaches too. A
+  [volume](volumes.md) of `web` mounted at `MEDIA_ROOT` keeps them as well, but then a view of your own has to serve them:
+  Django does it by itself only with `DEBUG`.
 - On your own computer, set `SECRET_KEY`, `DATABASE_URL` and `DEBUG=1`, and `REDIS_URL` for Celery.
 
 **The health check asks by the container's name**, which is not in `ALLOWED_HOSTS`, and Django would answer it with
