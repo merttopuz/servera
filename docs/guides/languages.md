@@ -44,6 +44,7 @@ scripts.
   SvelteKit, Vite SPAs (served as static files), NestJS…
 - Version: `engines.node` in `package.json`, `.nvmrc` or `.node-version`
   (`RAILPACK_NODE_VERSION`).
+- Step by step: [Next.js with Postgres](nextjs.md).
 
 ## Python
 

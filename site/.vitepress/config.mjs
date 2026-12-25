@@ -13,7 +13,7 @@ const page = (rel) => ({ name: readFileSync(join(content, `${rel}.md`), 'utf8').
 // and not written yet is left out, and one that is written and not named here lands in "More".
 const groups = [
   ['Start', ['installation', 'new-project', 'template-sign-in', 'drop-a-folder', 'compose', 'import-from-railway', 'import-from-dokploy', 'your-own-computer', 'hetzner']],
-  ['Apps', ['deployments', 'first-visitor', 'changes', 'variables', 'builds', 'languages', 'images', 'github', 'git-servers', 'previews', 'health-checks', 'troubleshooting', 'cron-jobs', 'functions']],
+  ['Apps', ['deployments', 'first-visitor', 'changes', 'variables', 'builds', 'languages', 'nextjs', 'images', 'github', 'git-servers', 'previews', 'health-checks', 'troubleshooting', 'cron-jobs', 'functions']],
   ['Domains', ['domains', 'tcp-proxy', 'moving-domains']],
   ['Data', ['databases', 'backups', 'deleted', 'volumes', 'buckets', 'database-passwords', 'high-availability', 'disaster-recovery']],
   ['Servers', ['servers', 'disks', 'upgrading']],
