@@ -94,7 +94,8 @@ type Capacity struct {
 	Arch        string `json:"arch"`
 	OS          string `json:"os"`
 	Docker      string `json:"docker"`
-	// Usage of the whole host (from /proc), reported with every status.
+	// Usage of the whole host (from /proc), reported with every status. Where a lower limit holds for
+	// Servera's containers together, MemoryBytes is that limit and MemoryUsed what is used under it.
 	MemoryUsed uint64  `json:"memoryUsed,omitempty"`
 	CPUPercent float64 `json:"cpuPercent,omitempty"` // of all CPUs, 0-100
 	Load1      float64 `json:"load1,omitempty"`

@@ -116,6 +116,8 @@ services:
       - /var/lib/servera:/var/lib/servera
       - servera-edge-admin:/run/servera-edge
       - servera-buildkit-run:/run/buildkit
+      # Shows a memory limit that holds for Servera's containers together (docs/guides/servers.md#a-memory-limit-for-servera).
+      - /sys/fs/cgroup:/host/cgroup:ro
     networks: [servera-system]
 
   servera-edge:

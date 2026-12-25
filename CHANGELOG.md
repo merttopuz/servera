@@ -27,6 +27,14 @@ How to write an entry:
 - **The guide says what a restart and sleep do to Servera on a Windows PC** ([guide](docs/guides/your-own-computer.md)).
   Thanks to @Yuj100.
 
+### Fixed
+
+- **A memory limit on Servera's containers counts.** Where you limit them together, for example with `MemoryMax=` on
+  their systemd slice, the dashboard shows that limit as the server's memory. The warning that memory runs short, the
+  room for a copy of a database and the choice of a server for a new service go by it too. Before, all of them looked at
+  the whole machine, so apps were stopped at the limit without a warning. Without a limit nothing changes
+  ([guide](docs/guides/servers.md#a-memory-limit-for-servera)).
+
 ## v0.1.0-rc.56 (2026-12-25)
 
 ### Added

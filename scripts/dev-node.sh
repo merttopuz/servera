@@ -155,6 +155,7 @@ up() {
     -v servera-edge-admin:/run/servera-edge \
     -v servera-buildkit-run:/run/buildkit \
     -v servera-agent-data:/var/lib/servera \
+    -v /sys/fs/cgroup:/host/cgroup:ro \
     servera/agent:dev >/dev/null
   if [ "$BEHIND_ROUTER" = 1 ]; then
     echo "$NODE_NAME is up behind $ROUTER (no public address). Node 1 mesh endpoint $GW:51820."

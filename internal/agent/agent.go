@@ -1012,6 +1012,7 @@ func (a *Agent) capacity(ctx context.Context) protocol.Capacity {
 		c.DiskFree = fs.Bavail * uint64(fs.Bsize)
 	}
 	c.MemoryUsed, c.CPUPercent, c.Load1 = a.hostUsage.sample()
+	limitMemory(&c, hostCgroups, containersCgroup())
 	c.Storage = storageHealth("/proc/mdstat", filepath.Join(a.cfg.DataDir, "host-health", "smart"))
 	return c
 }

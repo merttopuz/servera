@@ -142,6 +142,17 @@ The disk is measured every five minutes and after **Free Up Space**, the rest ev
 container that does not answer keeps the figures it had. A server whose agent is older than the
 dashboard lists its services and volumes only, until it is updated.
 
+## A memory limit for Servera
+
+On a machine that also does other work, you can limit the memory of all containers together: with `MemoryMax=`
+on the systemd slice they run in, or on one of your own that Docker's
+[`cgroup-parent`](https://docs.docker.com/reference/cli/dockerd/) names. That limit then counts as the
+server's memory, and what the containers use under it as what is in use. The dashboard shows both, the
+[warning](alerts.md#platform-alerts) at 95% goes by them, and so does the choice of a server for a new service.
+
+The lowest limit counts, and only if it is lower than what the machine has. The file cache is not counted as
+used, as without a limit. This needs cgroup v2, which current Linux systems have.
+
 ## Disk: old images
 
 Every deploy of a service Servera builds leaves an image, and with several servers a copy on a
