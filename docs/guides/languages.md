@@ -67,6 +67,7 @@ scripts.
   read runtime variables. Run `php artisan migrate --force` as the pre-deploy command.
 - Version: `require.php` in `composer.json`. Extensions from `ext-*` requirements, or
   `RAILPACK_PHP_EXTENSIONS`.
+- Step by step: [Laravel with MySQL, a queue and the scheduler](laravel.md).
 
 ## Ruby and Rails
 

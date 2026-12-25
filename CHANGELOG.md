@@ -21,6 +21,8 @@ How to write an entry:
   go afterwards. You choose for which projects, how many at a time and how many an hour
   ([guide](docs/guides/builds.md#one-that-is-there-only-while-you-build)). The first extension that does it is on its
   way and not on the reviewed list yet. Thanks to @omersrnone.
+- **A guide for Laravel with MySQL**, from the repository to your own domain: migrations, a queue worker, the scheduler and
+  files in a bucket ([guide](docs/guides/laravel.md)).
 
 ### Changed
 
