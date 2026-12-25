@@ -52,6 +52,7 @@ scripts.
 - Start command: a `Procfile` `web:` line is the clearest (`gunicorn app:app --bind 0.0.0.0:$PORT`).
   Django is recognized, and so are FastAPI and FastHTML apps with a `main.py` and `uvicorn`.
 - Version: `.python-version`, `runtime.txt` or `pyproject.toml` (`RAILPACK_PYTHON_VERSION`).
+- Step by step: [Django with Postgres and a worker](django.md), and what differs for FastAPI.
 
 ## Go
 

@@ -29,6 +29,8 @@ How to write an entry:
   way and not on the reviewed list yet. Thanks to @omersrnone.
 - **A guide for Next.js with Postgres**, from the repository to your own domain: migrations with Drizzle or Prisma, a health
   check, variables of the build and what usually goes wrong ([guide](docs/guides/nextjs.md)).
+- **A guide for Django with Postgres and a worker**, from the repository to your own domain: static files, migrations, Celery
+  and a job every night, and what differs for FastAPI ([guide](docs/guides/django.md)).
 
 ### Changed
 
