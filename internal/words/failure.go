@@ -210,6 +210,7 @@ var failures = []failureRule{
 	}),
 	said(`^deployment did not become healthy in time`, always("It was not ready in time", "")),
 	said(`^Not switched: ((?s:.+?))(?:\. Visitors still have the version before\.)?$`, func(m []string) Failure { return Failure{Title: "Held back", Detail: full(m[1])} }),
+	said(`^exited with code 0\b`, always("It stopped by itself", "It ended without an error, so it was not started again.")),
 	said(`^exited with code (\d+)`+printed, ended("It stopped by itself")),
 	said(`^not responding to its health check`, always("It stopped answering its health check", "")),
 	said(`^CI failed(?:: (.+))?$`, func(m []string) Failure { return Failure{Title: "Its checks failed", Detail: full(m[1])} }),

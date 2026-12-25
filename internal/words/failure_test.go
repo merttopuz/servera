@@ -9,7 +9,7 @@ import (
 func TestWhy(t *testing.T) {
 	for raw, want := range map[string]string{
 		"the start command uses ${{NOPE}}, which is not a variable of this service: add one under Variables and write ${{NAME}}": "The start command cannot run. The start command uses ${{NOPE}}, which is not a variable of this service: add one under Variables and write ${{NAME}}.",
-		"exited with code 0":   "It stopped by itself. Exit code 0.",
+		"exited with code 0":   "It stopped by itself. It ended without an error, so it was not started again.",
 		"exited with code 143": "It stopped by itself. Exit code 143.",
 		"exited with code 1; it last printed: Error: relation orders_daily does not exist": "Error: relation orders_daily does not exist.",
 		"the server's disk is full. Make room on it, then deploy again":                    "The server's disk is full. Make room on it, then deploy again.",

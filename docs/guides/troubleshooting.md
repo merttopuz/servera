@@ -18,6 +18,7 @@ The usual sentences, in the order a deployment meets them:
 | It stopped while starting, It keeps stopping while it starts, It finished at once, The container could not start, The pre-deploy command failed, This image has no shell | [The app stops while it starts](#the-app-stops-while-it-starts) |
 | Nothing answers on port 8080 | [Nothing answers on the port](#nothing-answers-on-the-port) |
 | It never passed its health check, Nothing answered at `<path>`, It was not ready in time | [The health check never passes](#the-health-check-never-passes) |
+| It stopped by itself | [The app stops later](#the-app-stops-later) |
 | It ran out of memory, The server's disk is full | [It runs out of memory](#it-runs-out-of-memory) |
 | Live, but the address shows nothing | [The domain does not answer](#the-domain-does-not-answer) |
 | A variable cannot be resolved; or live, but it cannot reach its database or another service | [A service cannot reach another](#a-service-cannot-reach-another) |
@@ -101,6 +102,14 @@ rest is in the log.
   then deploy again.
 - **The pre-deploy command failed**: the app was not started at all. Its output is under **Pre-Deploy** in
   the log.
+
+## The app stops later
+
+It was live, and then **It stopped by itself**. With an error, the reason is in the service's **Logs**.
+
+**It ended without an error, so it was not started again**: the program finished with exit code 0, as a queue worker does
+that has a limit of time or jobs (`queue:work --max-time`). With the restart policy **On failure**, only an error starts
+it again. **Change Restart Policy** leads to the setting: choose **Always**, and deploy.
 
 ## Nothing answers on the port
 
