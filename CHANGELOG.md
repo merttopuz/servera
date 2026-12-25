@@ -31,6 +31,8 @@ How to write an entry:
   check, variables of the build and what usually goes wrong ([guide](docs/guides/nextjs.md)).
 - **A guide for Django with Postgres and a worker**, from the repository to your own domain: static files, migrations, Celery
   and a job every night, and what differs for FastAPI ([guide](docs/guides/django.md)).
+- **A guide for moving from Heroku:** what each piece of an app there becomes here, and the move itself, with its data
+  and its domain ([guide](docs/guides/import-from-heroku.md)).
 
 ### Changed
 

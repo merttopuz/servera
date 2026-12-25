@@ -21,6 +21,8 @@ installation and an empty project begin with it.
 | **Move from Dokploy** | A Dokploy project, with its services and variables; one command brings its data when you switch ([guide](import-from-dokploy.md)). For administrators of the installation. |
 | **Empty Project** | Its name, with one filled in. In a project it is **Empty Service**, which asks nothing. |
 
+Coming from Heroku, there is no importer, but [a guide](import-from-heroku.md).
+
 Other names, branches and ports are not asked for: Servera works them out, and the service's Settings
 change them.
 
