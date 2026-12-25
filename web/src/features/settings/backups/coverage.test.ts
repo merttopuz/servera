@@ -3,6 +3,9 @@ import type { BackedUp } from '@/lib/types'
 import { coverage, covered, summary } from './coverage'
 
 const NOW = new Date(2026, 11, 22, 12, 0).getTime()
+// Every night at 3:17 of this computer's clock: a schedule is in UTC, and the times here are not.
+const NIGHT = new Date(2026, 11, 22, 3, 17)
+const NIGHTLY = `${NIGHT.getUTCMinutes()} ${NIGHT.getUTCHours()} * * *`
 const ago = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString()
 const thing = (name: string, x: Partial<BackedUp> = {}): BackedUp => ({
   kind: 'database',
@@ -12,7 +15,7 @@ const thing = (name: string, x: Partial<BackedUp> = {}): BackedUp => ({
   environment: 'production',
   serviceId: name,
   name,
-  schedule: '17 3 * * *',
+  schedule: NIGHTLY,
   running: true,
   lastAt: ago(6),
   elsewhere: true,
@@ -37,7 +40,7 @@ test('a line says when, and why where that is not what one expects', () => {
 test('one that is late says since when', () => {
   const [value, note, tone] = says({ lastAt: ago(60) })
   expect(value).toMatch(/^20 Dec/)
-  expect(note).toMatch(/^One was due (yesterday|20 December|today), \d\d:17$/)
+  expect(note).toBe('One was due 20 December, 03:17')
   expect(tone).toBe('warning')
 })
 
