@@ -27,12 +27,18 @@ variable `RAILPACK_PHP_EXTENSIONS` ([below](#variables)).
 has the same address. In `bootstrap/app.php`:
 
 ```php
+use Illuminate\Http\Request; // at the top, if it is not there yet
+
 ->withMiddleware(function (Middleware $middleware): void {
-    $middleware->trustProxies(at: '*');
+    $middleware->trustProxies(
+        at: '*',
+        headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PROTO,
+    );
 })
 ```
 
-`*` is right here: the app has no other way in from the internet.
+`*` is right here: the app has no other way in from the internet. The three headers are
+[those Servera sets](domains.md#what-your-app-learns-about-a-visitor).
 
 **For files in a bucket**, add Laravel's S3 driver:
 
@@ -145,7 +151,7 @@ start a second time and get a public address of its own.
 
 - **Do not leave the restart policy at On failure.** A queue worker ends by itself now and then: with `--max-time` or
   `--max-jobs`, which many examples have, it ends without an error, and **On failure** does not start it again. The service
-  then says **exited with code 0**, and jobs wait. After an error, **On failure** starts it again 10 times at most.
+  then says **It ended without an error, so it was not started again**, and jobs wait. After an error, **On failure** starts it again 10 times at most.
 - `queue:restart` is not needed after a deployment, as each one starts a new worker with the new code.
 - A push deploys all three services side by side, and none waits for the other. For a moment a new worker can meet the old
   tables, so add columns in one version and use them in the next.
@@ -163,6 +169,10 @@ Make a third service the same way, from an empty one, name it `scheduler`, and s
 It starts each minute, runs what is due in `routes/console.php` and ends. Its Overview lists the
 [runs](cron-jobs.md#runs) with what they printed. While a run is still going, the next ones are skipped, so give long
 work to the queue.
+
+Does the app have tasks with `runInBackground()`, or ones that run more often than each minute? The first are cut off when
+the run ends, and the second keep a run going into the next one, which is then skipped. Leave the cron schedule empty for
+such an app: set the start command to `php artisan schedule:work` and the restart policy to **Always**, as for the worker.
 
 ## Files
 

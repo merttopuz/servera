@@ -58,6 +58,9 @@ MIDDLEWARE = [
   takes every visit for plain HTTP. The app has no other way in from the internet, and Servera replaces the
   header when a visitor sends one.
 - WhiteNoise serves the static files from the app itself, so they need no other server.
+- Files that visitors upload (`FileField`, `ImageField`) are written into the container with these settings, and are gone
+  with the next deployment. Keep them in a [bucket](buckets.md), through `django-storages`, which the worker reaches too, or
+  in a [volume](volumes.md) of `web` mounted at `MEDIA_ROOT`.
 - On your own computer, set `SECRET_KEY`, `DATABASE_URL` and `DEBUG=1`, and `REDIS_URL` for Celery.
 
 **The health check asks by the container's name**, which is not in `ALLOWED_HOSTS`, and Django would answer it with
@@ -173,7 +176,9 @@ empty one, name it `clear-sessions`, and set this before its first **Deploy**:
 
 **Run Now** on its Overview tries it at once and shows what it prints. For many small periodic tasks, run Celery beat
 as one more service instead (`celery -A desk beat`), with exactly one replica and **Overlap** `0`. During a
-deployment the old and the new one still both run for a moment, so make periodic tasks safe to run twice.
+deployment the old and the new one still both run for a moment, so make periodic tasks safe to run twice. Give them times
+of the clock, with `crontab(…)`: beat keeps when a task last ran in a file that is gone with each deployment, so an
+interval such as every 24 hours would begin again at every push.
 
 ## Your own domain
 
@@ -197,8 +202,9 @@ def health():
     return {'ok': True}
 ```
 
-These are the commands of the web app, with the app in `main.py` and migrations by Alembic. SQLAlchemy takes an
-address that begins with `postgresql://` for psycopg2: with psycopg 3, begin it with `postgresql+psycopg://` in your code.
+These are the commands of the web app, with the app in `main.py` and migrations by Alembic. SQLAlchemy 2.1
+takes an address that begins with `postgresql://` for psycopg 3, and 2.0 takes it for psycopg2. To use the other one, name
+it in your code: `postgresql+psycopg://` or `postgresql+psycopg2://`.
 
 | Setting | Value |
 | --- | --- |
@@ -206,8 +212,7 @@ address that begins with `postgresql://` for psycopg2: with psycopg 3, begin it 
 | **Pre-deploy command** | `alembic upgrade head` |
 
 `--forwarded-allow-ips '*'` makes `request.url` say `https` and `request.client` the visitor's address. Without it both are
-those of Servera's proxy. Behind Cloudflare's proxy a visitor can make that address up, so do not decide by it who may do
-what. It needs no build command.
+those of [Servera's proxy](domains.md#what-your-app-learns-about-a-visitor). It needs no build command.
 
 ## When something is wrong
 

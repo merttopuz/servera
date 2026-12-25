@@ -42,24 +42,32 @@ script prints the database's own words.
 the app look dead:
 
 ```ts
-export const dynamic = 'force-dynamic'
-
 export function GET() {
   return new Response('ok')
 }
 ```
 
 **Pages that read the database** have to be rendered when somebody opens them. Next.js otherwise renders them during the
-build, and a build [cannot reach your database](builds.md#dockerfile-notes). `connection()` says so:
+build, and a build [cannot reach your database](builds.md#dockerfile-notes). `connection()` says so. Keep it in a
+component inside `<Suspense>`: with Cache Components, which new apps have since Next.js 16.4, the build fails without one.
 
 ```tsx
+import { Suspense } from 'react'
 import { connection } from 'next/server'
 // db and notes come from your own modules
 
-export default async function Page() {
+async function Notes() {
   await connection()
   const all = await db.select().from(notes)
   // …
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<p>Loading…</p>}>
+      <Notes />
+    </Suspense>
+  )
 }
 ```
 
@@ -141,7 +149,7 @@ which has no database yet, with `Cannot resolve environment variable`.
 | The deployment says | Usually |
 | --- | --- |
 | **The build failed**, with `Failed to type check` above it | `next build` checks the types, `next dev` does not. Run `npm run build` on your computer and mend what it names. |
-| **The build failed**, with `ECONNREFUSED` or `ENOTFOUND` | A page reads the database during the build. Add `await connection()` to it ([above](#prepare-the-app)). |
+| **The build failed**, with `ECONNREFUSED` or `ENOTFOUND` | A page reads the database during the build. Read it in a component that calls `await connection()`, inside `<Suspense>` ([above](#prepare-the-app)). |
 | **The pre-deploy command failed** | The reason is under **Pre-Deploy** in the log. Run the same migration on a copy of the database, mend it, and push again. |
 | **It never passed its health check**, `/health` answered 404 | The route is not in the branch that is deployed, or the path is written differently. |
 | Live, but a page shows an error | `DATABASE_URL` is missing or its reference is empty. The app's **Logs** say which. |

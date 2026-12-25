@@ -28,18 +28,18 @@ How to write an entry:
   ([guide](docs/guides/builds.md#one-that-is-there-only-while-you-build)). The first extension that does it is on its
   way and not on the reviewed list yet. Thanks to @omersrnone.
 - **A guide for Next.js with Postgres**, from the repository to your own domain: migrations with Drizzle or Prisma, a health
-  check, variables of the build and what usually goes wrong ([guide](docs/guides/nextjs.md)).
+  check, variables of the build and what usually goes wrong ([guide](docs/guides/nextjs.md)). Thanks to @merttopuz.
 - **A guide for Django with Postgres and a worker**, from the repository to your own domain: static files, migrations, Celery
-  and a job every night, and what differs for FastAPI ([guide](docs/guides/django.md)).
+  and a job every night, and what differs for FastAPI ([guide](docs/guides/django.md)). Thanks to @merttopuz.
 - **A guide for moving from Heroku:** what each piece of an app there becomes here, and the move itself, with its data
-  and its domain ([guide](docs/guides/import-from-heroku.md)).
+  and its domain ([guide](docs/guides/import-from-heroku.md)). Thanks to @merttopuz.
 - **A guide for Laravel with MySQL**, from the repository to your own domain: migrations, a queue worker, the scheduler and
-  files in a bucket ([guide](docs/guides/laravel.md)).
+  files in a bucket ([guide](docs/guides/laravel.md)). Thanks to @merttopuz.
 
 ### Changed
 
 - **A worker that ended without an error says why it was not started again**, and a button leads to its restart policy. It
-  said only "Exit code 0." before ([guide](docs/guides/troubleshooting.md#the-app-stops-later)).
+  said only "Exit code 0." before ([guide](docs/guides/troubleshooting.md#the-app-stops-later)). Thanks to @merttopuz.
 - **The guide says what a restart and sleep do to Servera on a Windows PC** ([guide](docs/guides/your-own-computer.md)).
   Thanks to @Yuj100.
 

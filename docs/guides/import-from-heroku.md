@@ -52,13 +52,13 @@ heroku domains -a example-app
 
 ## Move the app
 
-### 1. The project and its databases
+### The project and its databases
 
 1. **+ → Git Repository**, and choose the repository. Its first deployment has no variables yet, so it may fail.
 2. In the project, **+ → Database → PostgreSQL**, and **Redis (Valkey)** when the app uses one. Take the same Postgres version as on
    Heroku or a newer one: `heroku pg:info -a example-app` says which it is.
 
-### 2. The config vars
+### The config vars
 
 ```bash
 heroku config -s -a example-app > ~/heroku.env
@@ -93,7 +93,7 @@ const pool = new Pool({
 Set `DATABASE_SSL=1` on Heroku before you deploy that there. The same goes for Redis: its address begins with `redis://` here,
 and with `rediss://` on Heroku.
 
-### 3. The Procfile
+### The Procfile
 
 Take this one:
 
@@ -103,9 +103,11 @@ worker: celery -A shop worker
 release: python manage.py migrate
 ```
 
-- **`web`** needs nothing. Look only that it listens on `0.0.0.0` and `$PORT`. A `Dockerfile` at the root comes first, though,
-  and then the `Procfile` is not read. If yours is only for development, set Settings → Source → Advanced → **Builder** to
-  **Railpack**.
+- **`web`** needs nothing when its command is part of your app or its packages, as here. Look only that it listens on
+  `0.0.0.0` and `$PORT`. Commands that Heroku's buildpack brings do not exist here: for PHP (`heroku-php-apache2`,
+  `heroku-php-nginx`) set Settings → Running → **Start command** to `/start-container.sh`, and for Go, where the line names
+  the binary, to `./out`. A `Dockerfile` at the root comes first, though, and then the `Procfile` is not read. If yours is
+  only for development, set Settings → Source → Advanced → **Builder** to **Railpack**.
 - **`release`** is not run by itself. Put its command into the web service's Settings → Running → **Pre-deploy command**.
   As on Heroku, a new version does not start when it fails.
 - **`worker`** becomes a service of its own: **+ → Empty Service**, then in its Settings **Use a Repository…** with the same
@@ -118,12 +120,12 @@ release: python manage.py migrate
 A worker has 10 seconds to end when a new version takes over, and 30 on Heroku. Settings → Running → Advanced → **Draining**
 sets it.
 
-### 4. Scheduled jobs
+### Scheduled jobs
 
 Write down the jobs of Heroku Scheduler, with their commands and times: `heroku addons:open scheduler -a example-app` shows
 them. Do not make them here yet, or both sides do the work. That is the [last step of the switch](#switch).
 
-### 5. A copy of the data
+### A copy of the data
 
 Get the address of Heroku's database:
 
@@ -131,18 +133,22 @@ Get the address of Heroku's database:
 heroku pg:credentials:url DATABASE -a example-app
 ```
 
+On the Advanced tier the commands begin with `data:pg`: `heroku data:pg:credentials:url DATABASE -a example-app`, and
+`heroku data:pg:info` for its version.
+
 In Servera, open the Postgres, then **Backups → ⋯ → Import Data…**, and paste the address that begins with `postgres://`.
 Servera takes a safety backup of what is there, copies everything in one transaction, and counts the rows of each table on
 both sides. When something fails, nothing has changed. On a very large or slow database the count can be skipped. Heroku's database is only read.
+What Heroku itself keeps in it, the schema `_heroku` and its own roles, stays there.
 
 This needs a database that can be reached from outside, so it does not work for one in a Private Space.
 
 **Redis**: when it only holds a cache, sessions or a queue, let it start empty. **Import Data…** cannot copy from Heroku's, which
 accepts only encrypted connections, so data you have to keep needs another tool.
 
-### 6. Try it
+### Try it
 
-Deploy, and open the app at its generated address. Its Postgres is a copy, and with [test keys](#2-the-config-vars) and a
+Deploy, and open the app at its generated address. Its Postgres is a copy, and with [test keys](#the-config-vars) and a
 bucket of its own you can click through everything.
 
 ## Switch
@@ -168,8 +174,9 @@ bucket of its own you can click through everything.
 3. **Import the data once more.** Push nothing until the next step, as a push starts stopped services. Stop the worker on Servera first (**Stop…** in the ⋯ menu of its Overview), and empty Redis:
    jobs from your tries would run on the real data. `servera connect` with the name of the Redis opens its console, and
    `FLUSHALL` empties it. Then import as above, which replaces the copy you tried things on.
-4. **Put the live keys in** where you used test keys. Then deploy the web app, the worker and a `clock` in any case, with **Deploy**, or
-   with **Start** or **Redeploy** in the ⋯ menu when nothing has changed. The pre-deploy command runs on the new copy, and the
+4. **Put the live keys in** where you used test keys. Then deploy the web app, the worker and a `clock` in any case: with
+   **Deploy**, with **Redeploy** in the ⋯ menu when nothing has changed, or with the **Start** button of one that is stopped,
+   such as the worker. The pre-deploy command runs on the new copy, and the
    apps connect to it anew.
 5. **Change the DNS record.** Open the domain once with `https://`: the first visit requests the certificate.
 6. **Make the scheduled jobs.** Each is a service like the worker: from an empty one, with the same repository, the job's
@@ -190,6 +197,7 @@ bucket of its own you can click through everything.
 
 What was written on Servera meanwhile is not on Heroku, so decide soon. Delete the Heroku app when you are sure, and take
 a last backup before: `heroku pg:backups:capture -a example-app` and `heroku pg:backups:download -a example-app`.
+The Advanced tier has no `pg:backups`: take it with `pg_dump` and the database's address.
 
 ## Good to know
 
