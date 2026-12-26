@@ -13,6 +13,22 @@ How to write an entry:
   upgrading (a changed default, a manual step, a deprecation). Say "Nothing to do" otherwise.
 - At release time, rename **Unreleased** to the version and date: `## v0.2.0 (2027-01-15)`.
 
+## Unreleased
+
+### Changed
+
+- **The `release:` line of a `Procfile` runs before a new version starts**, for apps from a repository or `servera up` too.
+  Until now only a dropped folder got it, as its pre-deploy command. A pre-deploy command of your own still wins
+  ([guide](docs/guides/languages.md#a-release-line-in-the-procfile)). Thanks to @merttopuz.
+
+### Upgrade notes
+
+- If the `Procfile` of an app that Railpack builds has a `release:` line, its next deployment runs that command before the
+  new version starts, and fails when the command fails. It does not where the service has a pre-deploy
+  command of its own, or a start command other than the `web:` line. If you do not want it, set the pre-deploy command to
+  `true`. The command does not see the service's volume: a database that is a file there is migrated in the start command.
+  It begins once the server's agent is updated.
+
 ## v0.1.0-rc.57 (2026-12-25)
 
 ### Security
